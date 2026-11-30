@@ -53,10 +53,11 @@ function SampleBookList() {
     setMoving(true);
     try {
       await reorderSampleBooks(moveId(ids, id, step));
-      await refetch();
     } catch (err) {
       toast.error(toErrorMessage(err));
     }
+    // 실패해도 다시 불러온다. 다른 곳에서 목록이 바뀌어 400 이 났다면 같은 id 목록을 또 보내지 않게.
+    await refetch();
     setMoving(false);
   };
 
@@ -108,7 +109,14 @@ function SampleBookList() {
       id: 'cover',
       header: '표지 이미지',
       size: 152,
-      cell: ({ row }) => <CoverThumb src={row.original.coverUri} alt={`${row.original.label.ko} 표지`} />,
+      // 주소가 바뀌면 다시 마운트해 이전 로드 실패 상태를 버린다.
+      cell: ({ row }) => (
+        <CoverThumb
+          key={row.original.coverUri ?? ''}
+          src={row.original.coverUri}
+          alt={`${row.original.label.ko} 표지`}
+        />
+      ),
     },
     { id: 'labelKo', header: '라벨', size: 200, accessorFn: (row) => row.label.ko },
     { id: 'coverLottie', header: '표지 json', size: 96, cell: ({ row }) => hasJson(row.original.coverLottieUri) },
