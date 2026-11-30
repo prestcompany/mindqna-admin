@@ -1,3 +1,4 @@
+import { uploadSingleFile } from '@/client/assets';
 import { AdminSampleBook, createSampleBook, updateSampleBook } from '@/client/sample-books';
 import { DefinitionRow, PanelBand } from '@/components/shared/ui/definition-row';
 import { Button } from '@/components/ui/button';
@@ -6,8 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { toErrorMessage } from '@/lib/error-message';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { Loader2, Upload } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import {
@@ -25,15 +26,21 @@ type Props = {
   close: () => void;
 };
 
+// json 은 이미지 관리(파일 올리기)가 받지 않는다(이미지 메타데이터를 읽다 실패). 그래서 칸마다 올리기 버튼을 둔다.
+// uploadSingleFile 은 파일 이름을 무작위로 바꿔 올리므로 같은 이름 파일을 덮어쓰지 않는다.
 const URI_ROWS = [
-  { name: 'coverUri', label: '표지 이미지' },
-  { name: 'coverLottieUri', label: '표지 json' },
-  { name: 'innerLottieUri', label: '내지 json' },
-  { name: 'paidInnerLottieUri', label: '유료 내지 json' },
+  { name: 'coverUri', label: '표지 이미지', accept: 'image/*' },
+  { name: 'coverLottieUri', label: '표지 json', accept: 'application/json,.json' },
+  { name: 'innerLottieUri', label: '내지 json', accept: 'application/json,.json' },
+  { name: 'paidInnerLottieUri', label: '유료 내지 json', accept: 'application/json,.json' },
 ] as const;
+
+type UriName = (typeof URI_ROWS)[number]['name'];
 
 function SampleBookForm({ init, reload, close }: Props) {
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState<UriName | null>(null);
+  const fileInputs = useRef<Partial<Record<UriName, HTMLInputElement | null>>>({});
   const form = useForm<SampleBookFormValues>({
     resolver: zodResolver(sampleBookFormSchema),
     defaultValues: toFormValues(init),
@@ -52,6 +59,21 @@ function SampleBookForm({ init, reload, close }: Props) {
       toast.error(toErrorMessage(err));
     }
     setSaving(false);
+  };
+
+  const upload = async (name: UriName, file: File | undefined) => {
+    if (!file) return;
+    setUploading(name);
+    try {
+      const uri: string = await uploadSingleFile(file);
+      form.setValue(name, uri, { shouldDirty: true, shouldValidate: true });
+    } catch (err) {
+      toast.error(toErrorMessage(err));
+    } finally {
+      setUploading(null);
+      const input = fileInputs.current[name];
+      if (input) input.value = '';
+    }
   };
 
   return (
@@ -84,7 +106,8 @@ function SampleBookForm({ init, reload, close }: Props) {
           <PanelBand title='주소' />
           <div className='border-b border-border px-4 py-2.5'>
             <p className='rounded-md border border-warning/35 bg-warning/15 px-3 py-2 text-sm text-warning-foreground'>
-              이미지 관리(파일 올리기)에서 파일을 지우면 이 주소가 깨집니다.
+              올리기 버튼으로 올리면 주소가 채워집니다. json 은 이미지 관리(파일 올리기)에서 올릴 수 없어 이 버튼을
+              씁니다. 이미지 관리에서 받은 주소를 붙여 넣었다면, 그 파일을 지우면 이 주소가 깨집니다.
             </p>
           </div>
           {URI_ROWS.map((row) => (
@@ -94,9 +117,34 @@ function SampleBookForm({ init, reload, close }: Props) {
                 name={row.name}
                 render={({ field }) => (
                   <FormItem>
-                    <FormControl>
-                      <Input placeholder='https://...' className='font-mono' {...field} />
-                    </FormControl>
+                    <div className='flex gap-2'>
+                      <FormControl>
+                        <Input placeholder='https://...' className='font-mono' {...field} />
+                      </FormControl>
+                      <input
+                        ref={(el) => {
+                          fileInputs.current[row.name] = el;
+                        }}
+                        type='file'
+                        accept={row.accept}
+                        className='hidden'
+                        onChange={(e) => void upload(row.name, e.target.files?.[0])}
+                      />
+                      <Button
+                        type='button'
+                        variant='outline'
+                        className='shrink-0'
+                        disabled={saving || uploading !== null}
+                        onClick={() => fileInputs.current[row.name]?.click()}
+                      >
+                        {uploading === row.name ? (
+                          <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                        ) : (
+                          <Upload className='mr-2 h-4 w-4' />
+                        )}
+                        올리기
+                      </Button>
+                    </div>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -125,7 +173,7 @@ function SampleBookForm({ init, reload, close }: Props) {
             <Button type='button' variant='outline' onClick={close} disabled={saving}>
               취소
             </Button>
-            <Button type='submit' disabled={saving}>
+            <Button type='submit' disabled={saving || uploading !== null}>
               {saving && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
               저장
             </Button>
