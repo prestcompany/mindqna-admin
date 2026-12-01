@@ -2,14 +2,14 @@
 
 ## Overview
 
-The admin is an exercise in subtraction. The page is a near-white sheet (`{colors.canvas}` — #fafafa) carrying near-black ink (`{colors.ink}` — #171717), and almost nothing else competes. Headings, body copy, primary buttons, and the thin 1px borders that define every card all draw from the same ink-and-grey ladder. Every grey is chromatically neutral — saturation zero. There is no blue-tinted slate anywhere.
+The admin is an exercise in subtraction. The page is a white sheet (`{colors.canvas-elevated}` — #ffffff) carrying near-black ink (`{colors.ink}` — #171717), and almost nothing else competes. Headings, body copy, primary buttons, and the thin 1px borders that define every card all draw from the same ink-and-grey ladder. Every grey is chromatically neutral — saturation zero. There is no blue-tinted slate anywhere.
 
 Typography does the heavy lifting. Display type is tightly tracked at weight 600; hierarchy comes from weight and lightness (`{colors.ink}` vs `{colors.body}`), never from color. Numbers are always tabular so columns don't jitter. Color exists only as a signal — a status dot, a currency direction, a category tag — never as chrome.
 
-Surfaces barely lift. White cards sit on the #fafafa canvas separated by a 1px hairline (`{colors.hairline}` — #ebebeb) and **no shadow at all**; the lightness step between canvas and card does the separating. Shadow is reserved for things that genuinely float — menus, modals, tooltips. Buttons, inputs, badges, and checkboxes are flat. The page reads like a spec sheet that happens to be an application — engineered, exact, dense, and confident enough to let a hairline carry the structure.
+Surfaces do not lift. The page and its cards are the same white; a 1px hairline (`{colors.hairline}` — #ebebeb) alone separates them, with **no shadow at all**. (Until 2026-11-29 the page was #fafafa under white cards, but a 2% lightness step read as "a different colour with no separation", so the page went white.) Shadow is reserved for things that genuinely float — menus, modals, tooltips. Buttons, inputs, badges, and checkboxes are flat. The page reads like a spec sheet that happens to be an application — engineered, exact, dense, and confident enough to let a hairline carry the structure.
 
 **Key Characteristics:**
-- A single near-black ink (`{colors.ink}`) carries headings, body, primary actions, and borders on a near-white canvas (`{colors.canvas}`) — near-zero chromatic chrome.
+- A single near-black ink (`{colors.ink}`) carries headings, body, primary actions, and borders on a white page — near-zero chromatic chrome.
 - All greys are pure neutral (saturation 0). Blue-tinted greys are forbidden.
 - Static surfaces get a 1px hairline and **zero shadow**; only floating surfaces (menu, modal, tooltip) carry elevation.
 - Two radii by context: tight 6px squares (`{rounded.control}`) for buttons/inputs/badges, 12px (`{rounded.card}`) for cards and tables. Pills are for filter chips only.
@@ -27,8 +27,8 @@ Surfaces barely lift. White cards sit on the #fafafa canvas separated by a 1px h
 - **Violet** (`{colors.violet}` — #7928ca), **Cyan** (`{colors.cyan}` — #50e3c2), **Pink** (`{colors.pink}` — #ff0080), **Magenta** (`{colors.magenta}` — #eb367f): the chromatic family. Charts and illustration accents only — never chrome fills.
 
 ### Surface
-- **Canvas** (`{colors.canvas}` — #fafafa): the page background. Every white card floats on this.
-- **Elevated** (`{colors.canvas-elevated}` — #ffffff): cards, tables, inputs, code blocks.
+- **Elevated** (`{colors.canvas-elevated}` — #ffffff): the page background **and** cards, tables, inputs, code blocks. Cards are told apart from the page by the hairline, not by fill.
+- **Canvas** (`{colors.canvas}` — #fafafa): the faint fill *inside* white surfaces — table header row, row hover, soft badges, icon wells. Never the page background.
 - **Hairline-Soft** (`{colors.hairline-soft}` — #f2f2f2): inset wells, muted fills, alternating panels.
 
 ### Text
@@ -126,7 +126,7 @@ Wide tables scroll horizontally inside their own container with sticky action co
 | 1 — Whisper | `0 1px 1px rgba(0,0,0,0.04)` | Switch knob, active tab |
 | 2 — Floating | `0 2px 2px rgba(0,0,0,0.04), 0 8px 16px -4px rgba(0,0,0,0.06)` | Menus, modals, sheets, tooltips, toasts |
 
-Depth is deliberately minimal. **Never put a visible border and a drop shadow on the same static surface** — the canvas-to-card lightness step plus a hairline is the separation. There is no 5-step shadow scale; anything heavier than Level 2 does not exist.
+Depth is deliberately minimal. **Never put a visible border and a drop shadow on the same static surface** — the hairline is the separation. There is no 5-step shadow scale; anything heavier than Level 2 does not exist.
 
 A functional exception: horizontally scrolled tables use a low-alpha neutral edge shadow on sticky columns to signal overflow. That is an affordance, not elevation.
 
@@ -170,10 +170,10 @@ Easing: enter `ease-out`, exit `ease-in`. `prefers-reduced-motion` is respected 
 ### Navigation
 
 **`sidebar`** — persistent left navigation
-- Background `{colors.canvas}`, right hairline, links at `{typography.body-sm}` in `{colors.body}`. Active item takes a tinted primary wash with a ring, no shadow.
+- Background white (`{colors.canvas-elevated}`), right hairline, links at `{typography.body-sm}` in `{colors.body}`. Active item takes a tinted primary wash with a ring, no shadow.
 
 **`header`** — sticky top bar
-- Background `{colors.canvas}` with blur, bottom hairline, height 64px. Holds breadcrumb, command-palette trigger, and account menu.
+- Background white (`{colors.canvas-elevated}`) with blur, bottom hairline, height 64px. Holds breadcrumb, command-palette trigger, and account menu.
 
 **`page-header`** — title block
 - White card, hairline, `{rounded.card}`, padding `{spacing.lg} {spacing.md}`, **no shadow**. Title at `{typography.display}`; optional description at `{typography.body-sm}` in `{colors.body}`; actions right-aligned.
@@ -262,7 +262,7 @@ Validation is schema-driven; errors render below the field in `{colors.error}` w
 ## Do's and Don'ts
 
 ### Do
-- Keep the canvas near-white (`{colors.canvas}`) and let near-black ink carry headings, actions, and borders.
+- Keep the page white (`{colors.canvas-elevated}`) and let near-black ink carry headings, actions, and borders. Use `{colors.canvas}` only for faint fills inside white surfaces.
 - Define every static surface with a 1px hairline and nothing else.
 - Keep every grey at saturation 0.
 - Step the text ladder deliberately: `{colors.ink}` → `{colors.body}` → `{colors.caption}`.
