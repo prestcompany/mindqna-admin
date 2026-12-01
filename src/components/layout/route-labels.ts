@@ -38,6 +38,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   'sandbox-testers': '샌드박스 테스터',
   'pdf-export': 'PDF 내보내기 관리',
   'book-order': '책 제작 발주',
+  'sample-books': '샘플 책',
 };
 
 const COMPOSITE_LAST_SEGMENTS = new Set(['list', 'new']);

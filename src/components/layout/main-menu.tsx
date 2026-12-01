@@ -1,4 +1,5 @@
 import {
+  BookCopy,
   BookOpen,
   BarChart3,
   Component,
@@ -151,6 +152,12 @@ const systemMenu: IMenu[] = [
     name: '책 제작 발주',
     icon: <BookOpen className='w-4 h-4' />,
     link: { path: '/book-order' },
+  },
+  {
+    id: 'sample-books',
+    name: '샘플 책',
+    icon: <BookCopy className='w-4 h-4' />,
+    link: { path: '/sample-books' },
   },
 ];
 
