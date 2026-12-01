@@ -37,6 +37,17 @@ const URI_ROWS = [
 
 type UriName = (typeof URI_ROWS)[number]['name'];
 
+/** 올릴 수 없는 json 파일이면 이유를, 괜찮으면 null. */
+async function jsonFileProblem(file: File): Promise<string | null> {
+  if (!file.name.toLowerCase().endsWith('.json')) return 'JSON 파일만 올릴 수 있습니다.';
+  try {
+    JSON.parse(await file.text());
+    return null;
+  } catch {
+    return 'JSON 으로 읽을 수 없는 파일입니다.';
+  }
+}
+
 function SampleBookForm({ init, reload, close }: Props) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<UriName | null>(null);
@@ -63,6 +74,16 @@ function SampleBookForm({ init, reload, close }: Props) {
 
   const upload = async (name: UriName, file: File | undefined) => {
     if (!file) return;
+    // 커스텀 애니메이션 화면(useAnimationFile)과 같게, json 칸은 .json 이고 JSON 으로 읽히는 파일만 올린다.
+    if (name !== 'coverUri') {
+      const problem = await jsonFileProblem(file);
+      if (problem) {
+        toast.error(problem);
+        const input = fileInputs.current[name];
+        if (input) input.value = '';
+        return;
+      }
+    }
     setUploading(name);
     try {
       const uri: string = await uploadSingleFile(file);
