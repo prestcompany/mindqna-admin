@@ -1,8 +1,10 @@
 import {
+  BookCopy,
   BookOpen,
   BarChart3,
   Component,
   FileDown,
+  FlaskConical,
   Folders,
   Gamepad2Icon,
   LucideLayoutGrid,
@@ -134,6 +136,12 @@ const systemMenu: IMenu[] = [
     link: { path: '/feature-flags' },
   },
   {
+    id: 'sandbox-testers',
+    name: '샌드박스 테스터',
+    icon: <FlaskConical className='w-4 h-4' />,
+    link: { path: '/sandbox-testers' },
+  },
+  {
     id: 'pdf-export',
     name: 'PDF 내보내기 관리',
     icon: <FileDown className='w-4 h-4' />,
@@ -144,6 +152,12 @@ const systemMenu: IMenu[] = [
     name: '책 제작 발주',
     icon: <BookOpen className='w-4 h-4' />,
     link: { path: '/book-order' },
+  },
+  {
+    id: 'sample-books',
+    name: '샘플 책',
+    icon: <BookCopy className='w-4 h-4' />,
+    link: { path: '/sample-books' },
   },
 ];
 

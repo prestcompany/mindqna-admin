@@ -20,11 +20,13 @@
    */
   :root {
     /* --- Surface ------------------------------------------------------ */
-    --canvas: 0 0% 98%; /* #fafafa — 페이지 캔버스 */
+    --canvas: 0 0% 98%; /* #fafafa — 카드 안의 옅은 칸(표 머리줄·행 호버·배지) */
     --canvas-elevated: 0 0% 100%; /* #ffffff — 카드/입력/코드블록 */
     --hairline-soft: 0 0% 94.9%; /* #f2f2f2 — 옅은 인셋/교차 패널 */
 
-    --background: var(--canvas);
+    /* 페이지 바탕은 카드와 같은 흰색이다. #fafafa 와 #fff 는 2% 차이라 색만 달라 보이고 구분은 안 됐다(2026-11-29).
+       카드는 1px hairline 으로 구분하고, #fafafa(--canvas)는 카드 안의 옅은 칸(표 머리줄·행 호버·배지)에만 쓴다. */
+    --background: var(--canvas-elevated);
     --card: var(--canvas-elevated);
     --popover: var(--canvas-elevated);
 
