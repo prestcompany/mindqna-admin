@@ -1,4 +1,4 @@
-import { uploadSingleFile } from '@/client/assets';
+import { uploadViaPresign } from '@/client/assets';
 import { AdminSampleBook, createSampleBook, updateSampleBook } from '@/client/sample-books';
 import { DefinitionRow, PanelBand } from '@/components/shared/ui/definition-row';
 import { Button } from '@/components/ui/button';
@@ -27,9 +27,9 @@ type Props = {
 };
 
 // json 은 이미지 관리(파일 올리기)가 받지 않는다(이미지 메타데이터를 읽다 실패). 그래서 칸마다 올리기 버튼을 둔다.
-// uploadSingleFile 은 파일 이름을 무작위로 바꿔 올리므로 같은 이름 파일을 덮어쓰지 않는다.
+// 브라우저가 S3 로 바로 올린다(운영 서버 본문 한도 1MB 를 피한다). 파일 이름은 서버가 무작위로 정하므로 덮어쓰지 않는다.
 const URI_ROWS = [
-  { name: 'coverUri', label: '표지 이미지', accept: 'image/*' },
+  { name: 'coverUri', label: '표지 이미지', accept: 'image/png,image/jpeg,image/webp,image/gif' },
   { name: 'coverLottieUri', label: '표지 json', accept: 'application/json,.json' },
   { name: 'innerLottieUri', label: '내지 json', accept: 'application/json,.json' },
   { name: 'paidInnerLottieUri', label: '유료 내지 json', accept: 'application/json,.json' },
@@ -46,6 +46,12 @@ async function jsonFileProblem(file: File): Promise<string | null> {
   } catch {
     return 'JSON 으로 읽을 수 없는 파일입니다.';
   }
+}
+
+/** 서버 presign 이 받지 않는 이미지 형식이면 이유를, 괜찮으면 null. */
+function coverImageProblem(file: File): string | null {
+  const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+  return allowed.includes(file.type) ? null : 'PNG·JPEG·WEBP·GIF 이미지만 올릴 수 있습니다.';
 }
 
 function SampleBookForm({ init, reload, close }: Props) {
@@ -74,19 +80,18 @@ function SampleBookForm({ init, reload, close }: Props) {
 
   const upload = async (name: UriName, file: File | undefined) => {
     if (!file) return;
+    const isCover = name === 'coverUri';
     // 커스텀 애니메이션 화면(useAnimationFile)과 같게, json 칸은 .json 이고 JSON 으로 읽히는 파일만 올린다.
-    if (name !== 'coverUri') {
-      const problem = await jsonFileProblem(file);
-      if (problem) {
-        toast.error(problem);
-        const input = fileInputs.current[name];
-        if (input) input.value = '';
-        return;
-      }
+    const problem = isCover ? coverImageProblem(file) : await jsonFileProblem(file);
+    if (problem) {
+      toast.error(problem);
+      const input = fileInputs.current[name];
+      if (input) input.value = '';
+      return;
     }
     setUploading(name);
     try {
-      const uri: string = await uploadSingleFile(file);
+      const uri = await uploadViaPresign(file, isCover ? file.type : 'application/json');
       form.setValue(name, uri, { shouldDirty: true, shouldValidate: true });
     } catch (err) {
       toast.error(toErrorMessage(err));

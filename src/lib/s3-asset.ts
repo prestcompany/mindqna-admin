@@ -1,7 +1,8 @@
 const BUCKET_ORIGIN = 'https://mindqna.s3.amazonaws.com';
 
 /**
- * 어드민이 올린 Lottie: 서버 uploadSingleFileToS3 가 `<YYYY-MM-DD>/<원래 파일 이름>` 으로 둔다.
+ * 어드민이 올린 Lottie: 서버 uploadSingleFileToS3 는 `<YYYY-MM-DD>/<원래 파일 이름>`, presign 업로드(/file-upload/presign)는
+ * `<YYYY-MM-DD>/<서버가 정한 uuid>.json` 으로 둔다.
  * 사용자 업로드(u/…)·하위 폴더·`..`·역슬래시·.json 이 아닌 것은 받지 않는다.
  */
 const ADMIN_ASSET_KEY = /^\d{4}-\d{2}-\d{2}\/[^/\\]+\.json$/;
