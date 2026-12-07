@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useCardAnalytics } from '@/hooks/useAnalytics';
 import { AlertCircle } from 'lucide-react';
 import { useMemo } from 'react';
+import { questionStockLevel, remainingQuestions } from '../services/question-stock';
 
 // 화면 표시용 데이터 구조
 interface DisplayCountryData {
@@ -99,20 +100,21 @@ function CardTab() {
     return country.adminTotalQuestions < 14 || country.userTotalQuestions < 30;
   };
 
-  // 카드 타입별 경고 표시 필요 여부 확인 (어드민 발급 수의 80% 이상 사용)
-  const needsCardTypeWarning = (userCount: number, adminTarget: number) => {
-    if (adminTarget === 0) return false; // 목표치가 0이면 경고하지 않음
-    return userCount >= adminTarget * 0.8;
-  };
+  // 카드 타입별 경고: 비율이 아니라 남은 질문 수로 본다(60개 이하 노랑, 30개 이하 빨강).
+  const needsCardTypeWarning = (userCount: number, adminTarget: number) =>
+    questionStockLevel(userCount, adminTarget) !== null;
 
   // getProgressBarColor는 CardTemplateType을 기준으로 색상을 결정합니다.
   const getProgressBarColor = (spaceType: SpaceType | undefined, userCount: number, adminTarget: number) => {
-    if (needsCardTypeWarning(userCount, adminTarget)) return 'bg-destructive';
+    const level = questionStockLevel(userCount, adminTarget);
+    if (level === 'danger') return 'bg-destructive';
+    if (level === 'warning') return 'bg-warning';
     // CardTemplateType 문자열 리터럴과 직접 비교
     if (spaceType === 'couple') return 'bg-info';
     if (spaceType === 'family') return 'bg-indigo-500';
     if (spaceType === 'friends') return 'bg-success';
-    if (spaceType === 'alone') return 'bg-warning';
+    // 노랑은 경고 색이라 혼자 공간의 기본 색은 보라로 둔다.
+    if (spaceType === 'alone') return 'bg-violet-500';
     return 'bg-mute';
   };
 
@@ -194,7 +196,8 @@ function CardTab() {
                         <div className='mb-1 flex justify-between text-sm text-muted-foreground'>
                           <span className='font-medium text-foreground'>{SPACE_TYPE_MAP[spaceTypeKey]}</span>
                           <span>
-                            {typeStat.userCount}/{typeStat.adminTarget}
+                            {typeStat.userCount}/{typeStat.adminTarget} · 남은{' '}
+                            {remainingQuestions(typeStat.userCount, typeStat.adminTarget).toLocaleString('ko-KR')}개
                           </span>
                         </div>
                         <div className='h-3 w-full overflow-hidden rounded-full bg-muted'>
@@ -216,7 +219,7 @@ function CardTab() {
                 }) && (
                   <div className='mt-4 rounded-lg border border-warning/35 bg-warning/15 px-3 py-2 text-sm text-warning-foreground'>
                     <AlertCircle className='mr-1 inline h-4 w-4' />
-                    일부 카드 타입이 목표치의 80% 이상 소진되었습니다. 추가 질문 등록을 검토해주세요.
+                    남은 질문이 60개 이하인 카드 타입이 있습니다(30개 이하는 빨간색). 추가 질문 등록을 검토해주세요.
                   </div>
                 )}
               </div>
