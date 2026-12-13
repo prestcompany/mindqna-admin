@@ -67,7 +67,7 @@ test('forceCreateCardsUntil stops at the target even when another card slipped i
   );
 });
 
-test('forceCreateCardsUntil never calls more than the max even if numbers do not advance', async () => {
+test('forceCreateCardsUntil never calls more than the max and reports the unreached target', async () => {
   let calls = 0;
   const result = await forceCreateCardsUntil(15, 10, async () => {
     calls += 1;
@@ -75,7 +75,7 @@ test('forceCreateCardsUntil never calls more than the max even if numbers do not
   });
 
   assert.equal(calls, FORCE_CARD_MAX_COUNT);
-  assert.equal(result.error, null);
+  assert.ok(result.error instanceof Error);
 });
 
 test('forceCreateCardsUntil stops at the first failure and keeps what was already issued', async () => {

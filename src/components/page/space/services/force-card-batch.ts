@@ -17,13 +17,14 @@ export type ForcedCard = { cardId: number; order: number };
 export type ForceCardBatchResult = {
   /** 발급에 성공한 카드, 발급 순서대로. */
   issued: ForcedCard[];
-  /** 중간에 멈췄다면 그 오류. 목표까지 다 발급했으면 null. */
+  /** 중간에 멈췄거나 목표에 닿지 못했다면 그 오류. 목표까지 다 발급했으면 null. */
   error: unknown | null;
 };
 
 /**
  * 서버 강제 발급(`POST /admin/space/:id/force-card`, 한 번에 한 장)을 목표 카드 번호에 닿을 때까지 차례로 부른다.
- * 장수가 아니라 서버가 돌려준 번호로 멈추므로, 그사이 자동 발급이 끼어들어도 목표 번호를 넘기지 않는다.
+ * 장수가 아니라 서버가 돌려준 번호로 멈추므로, 앞서 자동 발급이 끼어들었다면 그만큼 덜 부른다.
+ * 서버는 목표를 모르고 늘 다음 번호를 내므로, 호출 직전에 자동 발급이 겹치면 한 장 넘칠 수는 있다.
  * 서버가 다음 순번을 앞 카드 뒤에 붙이므로 동시에 부르지 않는다. 한 번이라도 실패하면 거기서 멈추고
  * 그때까지 발급한 카드와 오류를 돌려준다 — 이미 나간 카드는 되돌릴 수 없으니 몇 장 나갔는지 알려야 한다.
  */
@@ -45,6 +46,9 @@ export async function forceCreateCardsUntil(
       return { issued, error };
     }
     onProgress?.(lastOrder);
+  }
+  if (lastOrder < targetOrder) {
+    return { issued, error: new Error(`#${targetOrder}에 닿기 전에 ${FORCE_CARD_MAX_COUNT}장 한도에서 멈췄습니다.`) };
   }
   return { issued, error: null };
 }

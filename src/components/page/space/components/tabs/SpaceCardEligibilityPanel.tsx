@@ -79,6 +79,7 @@ function SpaceCardEligibilityPanel({
   // 목표 번호까지 한 장씩 차례로 발급하고, 실패하면 멈춘다. 중간에 멈춰도 이미 나간 카드가 있으니 결과는 늘 화면에 반영한다.
   const mutation = useMutation({
     mutationFn: async (targetOrder: number) => {
+      setProgressOrder(currentOrder);
       // 창을 연 뒤에 자동 발급이 끼어들었을 수 있으니 시작 직전 번호로 다시 판단한다.
       const fresh = await getSpaceCardEligibility(spaceId);
       if (fresh.cardOrder >= targetOrder) {
@@ -91,7 +92,12 @@ function SpaceCardEligibilityPanel({
       await refreshCardState();
       const first = issued[0];
       const last = issued[issued.length - 1];
-      const range = first && last ? `#${first.order} ~ #${last.order} (${issued.length}장)` : '0장';
+      const range =
+        !first || !last
+          ? '0장'
+          : first === last
+            ? `#${first.order}`
+            : `#${first.order} ~ #${last.order} (${issued.length}장)`;
       if (error) {
         toast.error(`#${targetOrder}까지 발급하다 멈췄습니다. 발급된 카드 ${range}: ${toErrorMessage(error)}`);
       } else {
