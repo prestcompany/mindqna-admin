@@ -21,7 +21,7 @@ import { Check, Loader2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { FORCE_CARD_MAX_COUNT, forceCreateCards, parseForceCardCount } from '../../services/force-card-batch';
+import { FORCE_CARD_MAX_COUNT, forceCreateCardsUntil, parseForceCardTarget } from '../../services/force-card-batch';
 
 const FORCE_ISSUABLE_STATUSES = ['waitingSchedule', 'waitingParticipation', 'needsMembers'];
 
@@ -72,31 +72,51 @@ function SpaceCardEligibilityPanel({
 
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [countInput, setCountInput] = useState('1');
-  const [progress, setProgress] = useState(0);
-  const count = parseForceCardCount(countInput);
-  // 한 장씩 차례로 발급하고, 실패하면 멈춘다. 중간에 멈춰도 이미 나간 카드가 있으니 결과는 늘 화면에 반영한다.
+  const [targetInput, setTargetInput] = useState('');
+  const [progressOrder, setProgressOrder] = useState(0);
+  const currentOrder = data?.cardOrder ?? 0;
+  const target = parseForceCardTarget(targetInput, currentOrder);
+  // 목표 번호까지 한 장씩 차례로 발급하고, 실패하면 멈춘다. 중간에 멈춰도 이미 나간 카드가 있으니 결과는 늘 화면에 반영한다.
   const mutation = useMutation({
-    mutationFn: (total: number) => {
-      setProgress(0);
-      return forceCreateCards(total, () => forceCreateCard(spaceId), setProgress);
+    mutationFn: async (targetOrder: number) => {
+      setProgressOrder(currentOrder);
+      // 창을 연 뒤에 자동 발급이 끼어들었을 수 있으니 시작 직전 번호로 다시 판단한다.
+      const fresh = await getSpaceCardEligibility(spaceId);
+      if (fresh.cardOrder >= targetOrder) {
+        throw new Error(`이미 카드 #${fresh.cardOrder}까지 발급돼 있어 #${targetOrder}는 지정할 수 없습니다.`);
+      }
+      setProgressOrder(fresh.cardOrder);
+      return forceCreateCardsUntil(targetOrder, fresh.cardOrder, () => forceCreateCard(spaceId), setProgressOrder);
     },
-    onSuccess: async ({ issued, error }, total) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['space-card-eligibility', spaceId] }),
-        queryClient.invalidateQueries({ queryKey: ['space-detail', spaceId] }),
-      ]);
+    onSuccess: async ({ issued, error }, targetOrder) => {
+      await refreshCardState();
+      const first = issued[0];
       const last = issued[issued.length - 1];
-      const now = last ? ` (현재 카드 #${last.order})` : '';
+      const range =
+        !first || !last
+          ? '0장'
+          : first === last
+            ? `#${first.order}`
+            : `#${first.order} ~ #${last.order} (${issued.length}장)`;
       if (error) {
-        toast.error(`${total}장 중 ${issued.length}장 발급 후 멈췄습니다${now}: ${toErrorMessage(error)}`);
+        toast.error(`#${targetOrder}까지 발급하다 멈췄습니다. 발급된 카드 ${range}: ${toErrorMessage(error)}`);
       } else {
-        toast.success(`카드 ${issued.length}장을 강제 발급했습니다.${now}`);
+        toast.success(`카드 ${range}를 강제 발급했습니다.`);
       }
       setConfirmOpen(false);
     },
-    onError: (err) => toast.error(toErrorMessage(err)),
+    onError: async (err) => {
+      await refreshCardState();
+      toast.error(toErrorMessage(err));
+    },
   });
+
+  function refreshCardState() {
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['space-card-eligibility', spaceId] }),
+      queryClient.invalidateQueries({ queryKey: ['space-detail', spaceId] }),
+    ]);
+  }
 
   if (isFetching && !data) {
     return (
@@ -129,7 +149,7 @@ function SpaceCardEligibilityPanel({
             size='default'
             className='shrink-0'
             onClick={() => {
-              setCountInput('1');
+              setTargetInput(String(data.cardOrder + 1));
               setConfirmOpen(true);
             }}
             disabled={mutation.isPending}
@@ -146,28 +166,41 @@ function SpaceCardEligibilityPanel({
           <AlertDialogHeader>
             <AlertDialogTitle>카드 강제 발급</AlertDialogTitle>
             <AlertDialogDescription>
-              게이트(시간·참여·멤버)를 우회해 카드를 {count ?? 'N'}장 즉시 발급합니다. 한 장마다 멤버 전원에게 푸시
+              게이트(시간·참여·멤버)를 우회해 지정한 번호까지 카드를 즉시 발급합니다. 한 장마다 멤버 전원에게 푸시
               알림이 전송되며 이 작업은 되돌릴 수 없습니다.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className='space-y-1.5'>
-            <Label htmlFor='force-card-count'>발급 장수</Label>
-            <Input
-              id='force-card-count'
-              type='number'
-              inputMode='numeric'
-              min={1}
-              max={FORCE_CARD_MAX_COUNT}
-              step={1}
-              value={countInput}
-              onChange={(e) => setCountInput(e.target.value)}
-              disabled={mutation.isPending}
-              aria-invalid={count === null}
-            />
-            <p className={count === null ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
-              {count === null
-                ? `1 ~ ${FORCE_CARD_MAX_COUNT} 사이의 정수를 입력하세요.`
-                : `현재 카드 #${data.cardOrder} → #${data.cardOrder + count} 까지 한 장씩 발급합니다. 실패하면 그 자리에서 멈춥니다.`}
+            <div className='flex items-baseline justify-between gap-3'>
+              <Label htmlFor='force-card-target'>목표 카드 번호</Label>
+              <span className='text-xs text-muted-foreground tabular-nums'>현재 카드 #{currentOrder}</span>
+            </div>
+            <div className='relative'>
+              <span className='pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground'>
+                #
+              </span>
+              <Input
+                id='force-card-target'
+                type='number'
+                inputMode='numeric'
+                className='pl-7 tabular-nums'
+                min={currentOrder + 1}
+                max={currentOrder + FORCE_CARD_MAX_COUNT}
+                step={1}
+                value={targetInput}
+                onChange={(e) => setTargetInput(e.target.value)}
+                disabled={mutation.isPending}
+                aria-invalid={target === null}
+                aria-describedby='force-card-target-help'
+              />
+            </div>
+            <p
+              id='force-card-target-help'
+              className={target === null ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+            >
+              {target === null
+                ? `#${currentOrder + 1} ~ #${currentOrder + FORCE_CARD_MAX_COUNT} 사이 번호를 입력하세요. 이미 발급된 #${currentOrder} 이하는 지정할 수 없습니다.`
+                : `#${currentOrder + 1}부터 #${target}까지 ${target - currentOrder}장을 한 장씩 발급합니다. 실패하면 그 자리에서 멈춥니다.`}
             </p>
           </div>
           <AlertDialogFooter>
@@ -177,17 +210,19 @@ function SpaceCardEligibilityPanel({
               onClick={(e) => {
                 // 기본 동작은 누르자마자 닫는다. 끝날 때까지 열어 두고 onSuccess 에서 닫는다.
                 e.preventDefault();
-                if (count !== null) mutation.mutate(count);
+                if (target !== null) mutation.mutate(target);
               }}
-              disabled={mutation.isPending || count === null}
+              disabled={mutation.isPending || target === null}
             >
               {mutation.isPending ? (
                 <>
                   <Loader2 className='mr-1 h-4 w-4 animate-spin' />
-                  발급 중 {progress}/{mutation.variables}
+                  발급 중 #{progressOrder} / #{mutation.variables}
                 </>
+              ) : target === null ? (
+                '강제 발급'
               ) : (
-                `${count ?? 'N'}장 강제 발급`
+                `#${target}까지 강제 발급`
               )}
             </AlertDialogAction>
           </AlertDialogFooter>
