@@ -12,12 +12,16 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { toErrorMessage } from '@/lib/error-message';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { Check, Loader2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { FORCE_CARD_MAX_COUNT, forceCreateCards, parseForceCardCount } from '../../services/force-card-batch';
 
 const FORCE_ISSUABLE_STATUSES = ['waitingSchedule', 'waitingParticipation', 'needsMembers'];
 
@@ -68,17 +72,30 @@ function SpaceCardEligibilityPanel({
 
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [countInput, setCountInput] = useState('1');
+  const [progress, setProgress] = useState(0);
+  const count = parseForceCardCount(countInput);
+  // 한 장씩 차례로 발급하고, 실패하면 멈춘다. 중간에 멈춰도 이미 나간 카드가 있으니 결과는 늘 화면에 반영한다.
   const mutation = useMutation({
-    mutationFn: () => forceCreateCard(spaceId),
-    onSuccess: async () => {
+    mutationFn: (total: number) => {
+      setProgress(0);
+      return forceCreateCards(total, () => forceCreateCard(spaceId), setProgress);
+    },
+    onSuccess: async ({ issued, error }, total) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['space-card-eligibility', spaceId] }),
         queryClient.invalidateQueries({ queryKey: ['space-detail', spaceId] }),
       ]);
-      toast.success('카드를 강제 발급했습니다.');
+      const last = issued[issued.length - 1];
+      const now = last ? ` (현재 카드 #${last.order})` : '';
+      if (error) {
+        toast.error(`${total}장 중 ${issued.length}장 발급 후 멈췄습니다${now}: ${toErrorMessage(error)}`);
+      } else {
+        toast.success(`카드 ${issued.length}장을 강제 발급했습니다.${now}`);
+      }
       setConfirmOpen(false);
     },
-    onError: (err) => toast.error((err as any)?.response?.data?.message ?? `${err}`),
+    onError: (err) => toast.error(toErrorMessage(err)),
   });
 
   if (isFetching && !data) {
@@ -111,7 +128,10 @@ function SpaceCardEligibilityPanel({
             variant='outline'
             size='default'
             className='shrink-0'
-            onClick={() => setConfirmOpen(true)}
+            onClick={() => {
+              setCountInput('1');
+              setConfirmOpen(true);
+            }}
             disabled={mutation.isPending}
           >
             {mutation.isPending ? <Loader2 className='mr-1 h-4 w-4 animate-spin' /> : null}
@@ -120,23 +140,55 @@ function SpaceCardEligibilityPanel({
         ) : null}
       </div>
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      {/* 발급 중에는 닫지 않는다 — 닫혀도 발급은 계속되는데 진행 상황이 안 보인다. */}
+      <AlertDialog open={confirmOpen} onOpenChange={(open) => !mutation.isPending && setConfirmOpen(open)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>카드 강제 발급</AlertDialogTitle>
             <AlertDialogDescription>
-              게이트(시간·참여·멤버)를 우회해 카드를 즉시 발급합니다. 멤버 전원에게 푸시 알림이 전송되며 이 작업은
-              되돌릴 수 없습니다.
+              게이트(시간·참여·멤버)를 우회해 카드를 {count ?? 'N'}장 즉시 발급합니다. 한 장마다 멤버 전원에게 푸시
+              알림이 전송되며 이 작업은 되돌릴 수 없습니다.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <div className='space-y-1.5'>
+            <Label htmlFor='force-card-count'>발급 장수</Label>
+            <Input
+              id='force-card-count'
+              type='number'
+              inputMode='numeric'
+              min={1}
+              max={FORCE_CARD_MAX_COUNT}
+              step={1}
+              value={countInput}
+              onChange={(e) => setCountInput(e.target.value)}
+              disabled={mutation.isPending}
+              aria-invalid={count === null}
+            />
+            <p className={count === null ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
+              {count === null
+                ? `1 ~ ${FORCE_CARD_MAX_COUNT} 사이의 정수를 입력하세요.`
+                : `현재 카드 #${data.cardOrder} → #${data.cardOrder + count} 까지 한 장씩 발급합니다. 실패하면 그 자리에서 멈춥니다.`}
+            </p>
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={mutation.isPending}>취소</AlertDialogCancel>
             <AlertDialogAction
               className='bg-destructive text-white hover:bg-destructive'
-              onClick={() => mutation.mutate()}
-              disabled={mutation.isPending}
+              onClick={(e) => {
+                // 기본 동작은 누르자마자 닫는다. 끝날 때까지 열어 두고 onSuccess 에서 닫는다.
+                e.preventDefault();
+                if (count !== null) mutation.mutate(count);
+              }}
+              disabled={mutation.isPending || count === null}
             >
-              강제 발급
+              {mutation.isPending ? (
+                <>
+                  <Loader2 className='mr-1 h-4 w-4 animate-spin' />
+                  발급 중 {progress}/{mutation.variables}
+                </>
+              ) : (
+                `${count ?? 'N'}장 강제 발급`
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
