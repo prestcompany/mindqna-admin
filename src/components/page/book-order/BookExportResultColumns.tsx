@@ -5,6 +5,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { Eye } from 'lucide-react';
 import BookExportStatusBadge from './BookExportStatusBadge';
 import { isSelectableOrder } from './services/book-export-download';
+import { describeIncluded } from './services/order-ranges';
 
 export interface BookExportColumnActions {
   selected: Set<string>;
@@ -77,10 +78,8 @@ export const createBookExportResultColumns = (selection: BookExportColumnActions
     cell: ({ row }) => (
       <div className='tabular-nums'>
         <div className='text-foreground'>{row.original.rangeRaw || '-'}</div>
-        {row.original.startOrder !== null && row.original.exportEnd !== null ? (
-          <div className='text-xs text-muted-foreground'>
-            수록 {row.original.startOrder}~{row.original.exportEnd}
-          </div>
+        {describeIncluded(row.original) !== null ? (
+          <div className='text-xs text-muted-foreground'>수록 {describeIncluded(row.original)}</div>
         ) : null}
       </div>
     ),

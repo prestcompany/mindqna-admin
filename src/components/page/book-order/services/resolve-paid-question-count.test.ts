@@ -71,3 +71,12 @@ test('picking a question count does not unblock an invalid book quantity', () =>
   assert.equal(actual.level, 'error');
   assert.deepEqual(actual.issues.map((issue) => issue.code), ['QUANTITY_INVALID']);
 });
+
+test('a multi-range order compares the pick with the number of cards in its segments', () => {
+  const order = buildOrder({ rangeRaw: '1-40, 50-61', ranges: '1-40,50-61', startOrder: 1, endOrder: 61 });
+  assert.deepEqual(resolvePaidQuestionCount(order, 52).issues, []);
+  assert.deepEqual(
+    resolvePaidQuestionCount(order, 61).issues.map((issue) => issue.code),
+    ['PAID_COUNT_MISMATCH'],
+  );
+});

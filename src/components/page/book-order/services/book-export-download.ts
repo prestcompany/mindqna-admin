@@ -23,6 +23,7 @@ export function toBookExportRequest(order: BookOrderValidation): BookExportReque
     spaceId: order.spaceId,
     startOrder: order.startOrder,
     endOrder: order.endOrder,
+    ...(order.ranges ? { ranges: order.ranges } : {}),
     coverColor: order.coverColor,
     paidInner: order.paidInner,
     paidQuestionCount: order.paidQuestionCount,

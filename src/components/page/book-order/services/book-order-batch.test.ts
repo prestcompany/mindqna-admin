@@ -104,3 +104,26 @@ test('allows confirming only with a 1-50 character manager name, a selection, an
   assert.equal(canConfirmBatch({ managerName: '김담당', selectedCount: 0, isBusy: false }), false);
   assert.equal(canConfirmBatch({ managerName: '김담당', selectedCount: 1, isBusy: true }), false);
 });
+
+test('sends the server segments with the confirm and re-download requests', () => {
+  const multi = { ...VALIDATION, rangeRaw: '1-2, 5', ranges: '1-2,5', startOrder: 1, endOrder: 5 };
+  assert.equal(toBatchRequestOrder(multi).ranges, '1-2,5');
+  const item: BookOrderBatchItem = {
+    orderNo: 'A-1',
+    orderedAt: '2026-09-30 14:36',
+    spaceId: 'ABCD1234',
+    spaceName: '우리',
+    startOrder: 1,
+    endOrder: 5,
+    ranges: '1-2,5',
+    exportEnd: 5,
+    answeredCount: 3,
+    paidQuestionCount: 3,
+    coverColor: '브라운',
+    paidInner: '선택 안함',
+    recordPackage: 'A세트',
+    level: 'ok',
+    issues: [],
+  };
+  assert.equal(batchItemToExportRequest(item).ranges, '1-2,5');
+});

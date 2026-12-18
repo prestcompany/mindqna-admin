@@ -8,6 +8,7 @@ import { Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { toBookJson } from './services/book-zip-writer';
+import { formatSegments } from './services/order-ranges';
 
 type PreviewState =
   | { status: 'loading' }
@@ -110,7 +111,10 @@ function BookExportPreviewBody({ request }: { request: BookExportRequestOrder })
           <span className='tabular-nums'>결제 질문 {book.options?.purchaseQuestionCount ?? '-'}</span>
           <span className='text-muted-foreground'>·</span>
           <span className='tabular-nums'>
-            수록 {book.cover.startOrder}~{book.cover.endOrder}
+            수록{' '}
+            {formatSegments(
+              book.cover.ranges ?? [{ startOrder: book.cover.startOrder, endOrder: book.cover.endOrder }],
+            )}
           </span>
           <span className='text-muted-foreground'>·</span>
           <span className='tabular-nums'>카드 {book.cover.count}장</span>
