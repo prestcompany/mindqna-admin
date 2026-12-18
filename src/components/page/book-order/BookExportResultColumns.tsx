@@ -5,6 +5,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { Eye } from 'lucide-react';
 import BookExportStatusBadge from './BookExportStatusBadge';
 import { isSelectableOrder } from './services/book-export-download';
+import { describeIncluded } from './services/order-ranges';
 
 export interface BookExportColumnActions {
   selected: Set<string>;
@@ -74,16 +75,15 @@ export const createBookExportResultColumns = (selection: BookExportColumnActions
     id: 'range',
     header: '범위',
     size: 130,
-    cell: ({ row }) => (
-      <div className='tabular-nums'>
-        <div className='text-foreground'>{row.original.rangeRaw || '-'}</div>
-        {row.original.startOrder !== null && row.original.exportEnd !== null ? (
-          <div className='text-xs text-muted-foreground'>
-            수록 {row.original.startOrder}~{row.original.exportEnd}
-          </div>
-        ) : null}
-      </div>
-    ),
+    cell: ({ row }) => {
+      const included = describeIncluded(row.original);
+      return (
+        <div className='tabular-nums'>
+          <div className='text-foreground'>{row.original.rangeRaw || '-'}</div>
+          {included !== null ? <div className='text-xs text-muted-foreground'>수록 {included}</div> : null}
+        </div>
+      );
+    },
   },
   {
     id: 'count',

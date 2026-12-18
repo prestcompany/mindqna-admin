@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { ColumnDef } from '@tanstack/react-table';
 import { Eye } from 'lucide-react';
 import BookExportStatusBadge from './BookExportStatusBadge';
+import { describeIncluded, formatSegments, orderSegments } from './services/order-ranges';
 
 export interface BookOrderBatchItemActions {
   onPreview: (item: BookOrderBatchItem) => void;
@@ -47,12 +48,8 @@ export const createBookOrderBatchItemColumns = (
     size: 130,
     cell: ({ row }) => (
       <div className='tabular-nums'>
-        <div className='text-foreground'>
-          {row.original.startOrder}-{row.original.endOrder}
-        </div>
-        <div className='text-xs text-muted-foreground'>
-          수록 {row.original.startOrder}~{row.original.exportEnd}
-        </div>
+        <div className='text-foreground'>{formatSegments(orderSegments(row.original) ?? [])}</div>
+        <div className='text-xs text-muted-foreground'>수록 {describeIncluded(row.original) ?? '-'}</div>
       </div>
     ),
   },
