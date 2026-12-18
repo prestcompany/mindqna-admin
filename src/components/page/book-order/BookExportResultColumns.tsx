@@ -75,14 +75,15 @@ export const createBookExportResultColumns = (selection: BookExportColumnActions
     id: 'range',
     header: '범위',
     size: 130,
-    cell: ({ row }) => (
-      <div className='tabular-nums'>
-        <div className='text-foreground'>{row.original.rangeRaw || '-'}</div>
-        {describeIncluded(row.original) !== null ? (
-          <div className='text-xs text-muted-foreground'>수록 {describeIncluded(row.original)}</div>
-        ) : null}
-      </div>
-    ),
+    cell: ({ row }) => {
+      const included = describeIncluded(row.original);
+      return (
+        <div className='tabular-nums'>
+          <div className='text-foreground'>{row.original.rangeRaw || '-'}</div>
+          {included !== null ? <div className='text-xs text-muted-foreground'>수록 {included}</div> : null}
+        </div>
+      );
+    },
   },
   {
     id: 'count',
