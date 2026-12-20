@@ -1,0 +1,220 @@
+import { AdminSpecialQuestion, SPECIAL_LOCALES, removeSpecialQuestion } from '@/client/special-question';
+import { formatKstDateTime } from '@/components/page/banner/services/banner-period';
+import AdminSideSheetContent from '@/components/shared/ui/admin-side-sheet-content';
+import DataTable from '@/components/shared/ui/data-table';
+import { FILTER_CONTROL_CLASS, FilterBar } from '@/components/shared/ui/filter-bar';
+import TableRowActions from '@/components/shared/ui/table-row-actions';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Sheet } from '@/components/ui/sheet';
+import useSpecialQuestions from '@/hooks/useSpecialQuestions';
+import { toErrorMessage } from '@/lib/error-message';
+import type { ColumnDef } from '@tanstack/react-table';
+import { ImageOff } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { ANSWER_TYPE_LABEL, describeUnlock } from './services/special-question-form';
+import SpecialQuestionForm from './SpecialQuestionForm';
+
+function QuestionThumb({ src, bgColor, alt }: { src: string; bgColor: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) {
+    return (
+      <div className='flex h-16 w-16 items-center justify-center rounded-md border border-dashed border-border'>
+        <ImageOff className='h-5 w-5 text-slate-400' aria-label='이미지 없음' />
+      </div>
+    );
+  }
+  return (
+    <div
+      className='flex h-16 w-16 items-center justify-center rounded-md border border-border'
+      style={{ backgroundColor: bgColor }}
+    >
+      <img src={src} alt={alt} onError={() => setFailed(true)} className='max-h-full max-w-full object-contain' />
+    </div>
+  );
+}
+
+function SpecialQuestionList() {
+  const { items, isLoading, refetch } = useSpecialQuestions();
+  // undefined: 닫힘, null: 새로 만들기
+  const [editing, setEditing] = useState<AdminSpecialQuestion | null | undefined>(undefined);
+  const [removing, setRemoving] = useState<AdminSpecialQuestion | null>(null);
+  const now = new Date();
+
+  const remove = async () => {
+    if (!removing) return;
+    const target = removing;
+    setRemoving(null);
+    try {
+      const { removed } = await removeSpecialQuestion(target.id);
+      await refetch();
+      if (removed) toast.success('스페셜 질문을 지웠습니다.');
+      else toast.info('이미 지워진 질문입니다.');
+    } catch (err) {
+      toast.error(toErrorMessage(err));
+    }
+  };
+
+  const columns: ColumnDef<AdminSpecialQuestion>[] = [
+    {
+      id: 'sortOrder',
+      header: '순서',
+      size: 64,
+      cell: ({ row }) => <span className='tabular-nums'>{row.original.sortOrder}</span>,
+    },
+    {
+      id: 'img',
+      header: '이미지',
+      size: 96,
+      cell: ({ row }) => (
+        <QuestionThumb
+          key={row.original.imgUri}
+          src={row.original.imgUri}
+          bgColor={row.original.bgColor}
+          alt={`${row.original.texts.ko.title} 이미지`}
+        />
+      ),
+    },
+    {
+      id: 'title',
+      header: '제목',
+      size: 260,
+      cell: ({ row }) => {
+        const missing = SPECIAL_LOCALES.filter((locale) => !row.original.texts[locale]);
+        return (
+          <div className='min-w-0'>
+            <div className='truncate font-medium text-foreground'>{row.original.texts.ko.title}</div>
+            <div className='truncate text-xs text-muted-foreground'>{row.original.texts.ko.tag}</div>
+            {missing.length > 0 ? (
+              <div className='truncate text-xs text-muted-foreground'>번역 없음: {missing.join(', ')}</div>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      id: 'answerType',
+      header: '답변',
+      size: 72,
+      cell: ({ row }) => <Badge variant='softNeutral'>{ANSWER_TYPE_LABEL[row.original.answerType]}</Badge>,
+    },
+    {
+      id: 'unlock',
+      header: '여는 조건',
+      size: 240,
+      cell: ({ row }) => (
+        <ul className='space-y-0.5 text-sm'>
+          {describeUnlock(row.original, now).map((line) => (
+            <li key={line} className='truncate'>
+              {line}
+            </li>
+          ))}
+        </ul>
+      ),
+    },
+    {
+      id: 'isPublished',
+      header: '공개',
+      size: 140,
+      cell: ({ row }) => (
+        <div>
+          {row.original.isPublished ? (
+            <Badge variant='dotSuccess'>공개</Badge>
+          ) : (
+            <Badge variant='dotNeutral'>비공개</Badge>
+          )}
+          {row.original.publishedAt ? (
+            <div className='mt-1 text-xs tabular-nums text-muted-foreground'>
+              첫 공개 {formatKstDateTime(row.original.publishedAt)}
+            </div>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      id: 'openedSpaceCount',
+      header: '연 공간',
+      size: 80,
+      cell: ({ row }) => <span className='tabular-nums'>{row.original.openedSpaceCount.toLocaleString()}</span>,
+    },
+    {
+      id: 'actions',
+      header: '관리',
+      size: 64,
+      cell: ({ row }) => (
+        <TableRowActions
+          items={[
+            { label: '수정', onClick: () => setEditing(row.original) },
+            {
+              label: row.original.openedSpaceCount > 0 ? '삭제 (열린 질문은 비공개로)' : '삭제',
+              onClick: () => setRemoving(row.original),
+              destructive: true,
+              disabled: row.original.openedSpaceCount > 0,
+            },
+          ]}
+        />
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <FilterBar>
+        <div className='flex-1' />
+        <Button onClick={() => setEditing(null)} className={FILTER_CONTROL_CLASS}>
+          추가
+        </Button>
+      </FilterBar>
+
+      <DataTable
+        columns={columns}
+        data={items}
+        loading={isLoading}
+        emptyState={<span className='text-sm text-muted-foreground'>스페셜 질문이 없습니다.</span>}
+      />
+
+      <Sheet open={editing !== undefined} onOpenChange={(open) => !open && setEditing(undefined)}>
+        <AdminSideSheetContent title={editing ? '스페셜 질문 수정' : '스페셜 질문 추가'} size='lg'>
+          {editing !== undefined ? (
+            <SpecialQuestionForm
+              key={editing?.id ?? 'new'}
+              init={editing ?? undefined}
+              reload={refetch}
+              close={() => setEditing(undefined)}
+            />
+          ) : null}
+        </AdminSideSheetContent>
+      </Sheet>
+
+      <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>스페셜 질문을 지울까요?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {removing?.texts.ko.title}. 지우면 되돌릴 수 없습니다. 잠시 빼려면 비공개로 돌리세요.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => void remove()}>
+              삭제
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+export default SpecialQuestionList;

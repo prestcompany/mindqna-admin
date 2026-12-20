@@ -11,6 +11,7 @@ import {
   MegaphoneIcon,
   ShoppingCartIcon,
   Smartphone,
+  Sparkles,
   ToggleRight,
   UsersIcon,
 } from 'lucide-react';
@@ -110,6 +111,12 @@ const contentMenu: IMenu[] = [
       { id: 'info', name: '소식 관리', link: { path: '/square-library/info' } },
       { id: 'article', name: '아티클 관리', link: { path: '/square-library/article' } },
     ],
+  },
+  {
+    id: 'special-question',
+    name: '스페셜 질문',
+    icon: <Sparkles className='w-4 h-4' />,
+    link: { path: '/special-question' },
   },
 ];
 
