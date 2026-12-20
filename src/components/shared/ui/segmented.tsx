@@ -47,7 +47,9 @@ export function Segmented<T extends string>({
       )}
     >
       {options.map((option) => (
-        <div key={option.value}>
+        // relative: the sr-only radio is absolute. Without a positioned parent it sits relative to the nearest
+        // fixed overlay (sheet or dialog), and focusing it on click scrolls that whole overlay box.
+        <div key={option.value} className='relative'>
           <RadioGroupItem value={option.value} id={`${name}-${option.value}`} className='peer sr-only' />
           {/* peer-* only reaches siblings of the input, so the checked style lives here. */}
           <Label
