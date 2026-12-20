@@ -104,6 +104,7 @@ Three two-stop gradients, for charts and illustration washes only:
 - Centered max-width container at 1600px with `{spacing.md}` gutters (`{spacing.xl}` at desktop).
 - KPI grids expand stepwise with viewport (2-up → 3-up → 6-up). Never overcrowd a narrow column.
 - Detail views open in a right-side sheet rather than a page transition.
+- A create/edit form too long or too wide for a sheet (many locales side by side, nested option editors) opens in a large centered modal instead; the row still opens its read-only detail in the sheet, and the modal opens over it. Short forms stay in the sheet.
 
 ### Responsive
 
@@ -237,6 +238,7 @@ Validation is schema-driven; errors render below the field in `{colors.error}` w
 
 **`modal`** — centered dialog
 - Level-2 floating, `{rounded.card}`, max-height with internal scroll so it never escapes a small viewport.
+- **Large form modal**: up to 1080px wide and 90vh tall. The header is fixed; only the body scrolls, and the form's action bar sticks to its bottom. The box itself uses `overflow-clip`, not `overflow-hidden`, so focus or `scrollIntoView` can't scroll the header out of view. It does not close on an outside click or Escape (an open date picker's Escape reaches the modal first), only through 취소 or the close button. Don't raise its z-index: popovers inside it (date picker, select) sit at z-50 and would end up underneath.
 
 **`confirm-dialog`** — destructive confirmation
 - Always used for irreversible actions. States the target by name. Confirm button takes `{colors.error}`.

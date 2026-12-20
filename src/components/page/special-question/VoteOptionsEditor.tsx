@@ -78,7 +78,7 @@ function VoteOptionsEditor({ disabled }: { disabled: boolean }) {
               </Button>
             </div>
           </div>
-          <div className='grid grid-cols-1 gap-2 p-3 sm:grid-cols-2'>
+          <div className='grid grid-cols-1 gap-2 p-3 sm:grid-cols-2 lg:grid-cols-4'>
             {SPECIAL_LOCALES.map((locale) => (
               <FormField
                 key={locale}

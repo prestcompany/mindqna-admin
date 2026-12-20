@@ -100,7 +100,7 @@ function DateTimeField({
       name={name}
       render={({ field }) => (
         <FormItem>
-          <div className='flex items-center gap-2'>
+          <div className='flex max-w-md items-center gap-2'>
             <FormControl>
               <DatePicker
                 withTime
@@ -425,57 +425,88 @@ function SpecialQuestionForm({ init, copyFrom, reload, close }: Props) {
 
           <PanelBand title='문구' />
           <div className='border-b border-border px-4 py-2.5 text-xs leading-snug text-muted-foreground'>
-            ko 는 늘 필요하고, 공개하려면 7개 언어가 모두 있어야 합니다. 제목 {LIMITS.title}자, 분류 문구 {LIMITS.tag}
-            자, 잠금 안내 {LIMITS.lockGuide}자까지(이모지 1자). 잠금 안내를 비우면 앱이 조건에서 기본 문구를 만듭니다.
+            ko 는 늘 필요하고, 공개하려면 7개 언어가 모두 있어야 합니다. 제목 {LIMITS.title}자, 태그 {LIMITS.tag}자,
+            잠금 안내 {LIMITS.lockGuide}자까지(이모지 1자). 잠금 안내를 비우면 앱이 조건에서 기본 문구를 만듭니다.
           </div>
-          {SPECIAL_LOCALES.map((locale) => (
-            <DefinitionRow key={locale} label={locale} required={locale === 'ko'}>
-              <div className='space-y-2'>
-                <FormField
-                  control={form.control}
-                  name={`texts.${locale}.title`}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <Input {...field} aria-label={`제목 ${locale}`} placeholder='제목' />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
-                  <FormField
-                    control={form.control}
-                    name={`texts.${locale}.tag`}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            aria-label={`분류 문구 ${locale}`}
-                            placeholder='분류 문구 (예: 크리스마스)'
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name={`texts.${locale}.lockGuide`}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormControl>
-                          <Input {...field} aria-label={`잠금 안내 ${locale}`} placeholder='잠금 안내 (선택)' />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </div>
-            </DefinitionRow>
-          ))}
+          <div className='overflow-x-auto border-b border-border'>
+            <table className='w-full min-w-[720px] border-collapse text-sm'>
+              <thead>
+                <tr className='border-b border-border text-left text-xs font-medium text-muted-foreground'>
+                  <th scope='col' className='w-16 px-4 py-2 font-medium'>
+                    언어
+                  </th>
+                  <th scope='col' className='px-2 py-2 font-medium'>
+                    제목
+                  </th>
+                  <th scope='col' className='w-[200px] px-2 py-2 font-medium'>
+                    태그
+                  </th>
+                  <th scope='col' className='w-[280px] py-2 pl-2 pr-4 font-medium'>
+                    잠금 안내 (선택)
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {SPECIAL_LOCALES.map((locale) => (
+                  <tr key={locale} className='border-b border-border align-top last:border-b-0'>
+                    <th scope='row' className='px-4 py-2 pt-4 text-left font-mono text-xs font-medium text-foreground'>
+                      {locale}
+                      {locale === 'ko' ? (
+                        <>
+                          <span className='ml-1 text-destructive' aria-hidden>
+                            *
+                          </span>
+                          <span className='sr-only'> (필수)</span>
+                        </>
+                      ) : null}
+                    </th>
+                    <td className='px-2 py-2'>
+                      <FormField
+                        control={form.control}
+                        name={`texts.${locale}.title`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input {...field} aria-label={`제목 ${locale}`} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </td>
+                    <td className='px-2 py-2'>
+                      <FormField
+                        control={form.control}
+                        name={`texts.${locale}.tag`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input {...field} aria-label={`태그 ${locale}`} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </td>
+                    <td className='py-2 pl-2 pr-4'>
+                      <FormField
+                        control={form.control}
+                        name={`texts.${locale}.lockGuide`}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormControl>
+                              <Input {...field} aria-label={`잠금 안내 ${locale}`} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           <PanelBand title='공개' />
           <DefinitionRow

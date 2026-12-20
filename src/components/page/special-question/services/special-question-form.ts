@@ -157,7 +157,7 @@ export function formProblems(input: SpecialQuestionFormValues): FormProblem[] {
     const required = locale === 'ko' || values.isPublished || touched;
     const why = locale === 'ko' || touched ? '' : '공개하려면 ';
     if (required && !title) add(['texts', locale, 'title'], `${why}제목이 필요합니다.`);
-    if (required && !tag) add(['texts', locale, 'tag'], `${why}분류 문구가 필요합니다.`);
+    if (required && !tag) add(['texts', locale, 'tag'], `${why}태그가 필요합니다.`);
     if (codePointLength(title) > LIMITS.title) add(['texts', locale, 'title'], `${LIMITS.title}자까지입니다.`);
     if (codePointLength(tag) > LIMITS.tag) add(['texts', locale, 'tag'], `${LIMITS.tag}자까지입니다.`);
     if (codePointLength(lockGuide) > LIMITS.lockGuide) {
@@ -418,6 +418,10 @@ export function describeUnlock(question: UnlockFields, now: Date): string[] {
 export function describeFormUnlock(input: SpecialQuestionFormValues, now: Date): string[] {
   const values = effectiveValues(input);
   const amount = values.priceAmount.trim();
+  // 유료인데 가격이 아직 비면 "완전 무료"로 보이지 않게 한다.
+  if (values.pricing === 'paid' && (values.priceCurrency === 'none' || !WHOLE.test(amount))) {
+    return ['유료: 가격을 정하면 여기에 보입니다.'];
+  }
   const count = values.conditionCount.trim();
   return describeUnlock(
     {
@@ -437,16 +441,16 @@ export type ServerProblem = { field: string; text: string };
 
 /** 서버 문제 줄의 칸 이름(첫 `:` 앞의 첫 토막)을 화면 이름으로. */
 export const SERVER_FIELD_LABEL: Record<string, string> = {
-  answerType: '답변 방식',
+  answerType: '답변 유형',
   answerConfig: '선택지',
-  imgUri: '이미지',
-  bgColor: '배경색',
+  imgUri: '상단 이미지',
+  bgColor: '배경 키컬러',
   pointColor: '포인트 색',
   texts: '문구',
   freeFrom: '무료 시작',
   freeUntil: '무료 끝',
   price: '가격',
-  unlockCondition: '추가 조건',
+  unlockCondition: '무료 조건',
   sortOrder: '순서',
   isPublished: '공개',
 };
