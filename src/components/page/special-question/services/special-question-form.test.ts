@@ -9,6 +9,7 @@ import {
   formProblems,
   missingLocales,
   serverRuleProblems,
+  describeFormUnlock,
   effectiveValues,
   toCopyFormValues,
   toFormValues,
@@ -378,4 +379,13 @@ test('switching pricing keeps the other inputs for switching back', () => {
   assert.equal(effectiveValues(values).freeFrom, '');
   assert.equal(values.freeFrom, '2026-12-25T00:00');
   assert.equal(effectiveValues({ ...values, pricing: 'free' }).freeFrom, '2026-12-25T00:00');
+});
+
+test('the live unlock line does not call an unpriced paid question free', () => {
+  const now = new Date('2026-12-20T00:00:00.000Z');
+  assert.deepEqual(describeFormUnlock(base({ pricing: 'paid' }), now), ['유료: 가격을 정하면 여기에 보입니다.']);
+  assert.deepEqual(describeFormUnlock(base({ pricing: 'paid', priceCurrency: 'star', priceAmount: '30' }), now), [
+    '유료: 별 30',
+  ]);
+  assert.deepEqual(describeFormUnlock(base(), now), ['완전 무료']);
 });

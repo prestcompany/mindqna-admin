@@ -32,7 +32,8 @@ import {
   filterQuestions,
   missingLocales,
 } from './services/special-question-form';
-import SpecialQuestionForm from './SpecialQuestionForm';
+import SpecialQuestionDetail from './SpecialQuestionDetail';
+import SpecialQuestionEditorDialog, { SpecialQuestionEditing } from './SpecialQuestionEditorDialog';
 
 function QuestionThumb({ src, bgColor, alt }: { src: string; bgColor: string; alt: string }) {
   const [failed, setFailed] = useState(false);
@@ -53,22 +54,14 @@ function QuestionThumb({ src, bgColor, alt }: { src: string; bgColor: string; al
   );
 }
 
-type Editing =
-  | { mode: 'create' }
-  | { mode: 'edit'; question: AdminSpecialQuestion }
-  | { mode: 'copy'; question: AdminSpecialQuestion };
-
-const SHEET_TITLE: Record<Editing['mode'], string> = {
-  create: '스페셜 질문 추가',
-  edit: '스페셜 질문 수정',
-  copy: '스페셜 질문 복제',
-};
-
 const FILTERS = Object.keys(FILTER_LABEL) as SpecialQuestionFilter[];
 
 function SpecialQuestionList() {
   const { items, isLoading, refetch } = useSpecialQuestions();
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const [editing, setEditing] = useState<SpecialQuestionEditing | null>(null);
+  // 조회 패널은 id 로 들고 목록에서 찾는다. 수정 후 다시 불러오면 패널도 새 값을 보인다.
+  const [viewingId, setViewingId] = useState<number | null>(null);
+  const viewing = viewingId === null ? null : (items.find((q) => q.id === viewingId) ?? null);
   const [removing, setRemoving] = useState<AdminSpecialQuestion | null>(null);
   const [filter, setFilter] = useState<SpecialQuestionFilter>('all');
   const now = new Date();
@@ -81,6 +74,7 @@ function SpecialQuestionList() {
     try {
       const { removed } = await removeSpecialQuestion(target.id);
       await refetch();
+      if (viewingId === target.id) setViewingId(null);
       if (removed) toast.success('스페셜 질문을 지웠습니다.');
       else toast.info('이미 지워진 질문입니다.');
     } catch (err) {
@@ -216,6 +210,7 @@ function SpecialQuestionList() {
         columns={columns}
         data={shown}
         loading={isLoading}
+        onRow={(question) => ({ onClick: () => setViewingId(question.id) })}
         emptyState={
           <span className='text-sm text-muted-foreground'>
             {items.length === 0 ? '스페셜 질문이 없습니다.' : '조건에 맞는 질문이 없습니다.'}
@@ -223,19 +218,21 @@ function SpecialQuestionList() {
         }
       />
 
-      <Sheet open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
-        <AdminSideSheetContent title={editing ? SHEET_TITLE[editing.mode] : ''} size='lg'>
-          {editing ? (
-            <SpecialQuestionForm
-              key={editing.mode === 'create' ? 'new' : `${editing.mode}-${editing.question.id}`}
-              init={editing.mode === 'edit' ? editing.question : undefined}
-              copyFrom={editing.mode === 'copy' ? editing.question : undefined}
-              reload={refetch}
-              close={() => setEditing(null)}
+      <Sheet open={viewing !== null} onOpenChange={(open) => !open && setViewingId(null)}>
+        <AdminSideSheetContent title='스페셜 질문' size='lg'>
+          {viewing ? (
+            <SpecialQuestionDetail
+              question={viewing}
+              now={now}
+              onEdit={() => setEditing({ mode: 'edit', question: viewing })}
+              onCopy={() => setEditing({ mode: 'copy', question: viewing })}
+              onRemove={() => setRemoving(viewing)}
             />
           ) : null}
         </AdminSideSheetContent>
       </Sheet>
+
+      <SpecialQuestionEditorDialog editing={editing} reload={refetch} close={() => setEditing(null)} />
 
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogContent>
