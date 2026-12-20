@@ -9,6 +9,7 @@ import {
   REFUND_REASON_MAX,
   formatAmount,
   refundReasonError,
+  spaceSpecialTitle,
 } from '@/components/page/special-question/services/special-question-ops';
 import {
   AlertDialog,
@@ -111,7 +112,7 @@ function SpaceSpecialRefundDialog({ spaceId, row, close }: Props) {
 
         <dl className='grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-md border border-border px-3 py-2.5 text-sm'>
           <dt className='text-muted-foreground'>질문</dt>
-          <dd className='min-w-0 break-words text-foreground'>{row?.title}</dd>
+          <dd className='min-w-0 break-words text-foreground'>{row ? spaceSpecialTitle(row) : ''}</dd>
           <dt className='text-muted-foreground'>돌려줄 재화</dt>
           <dd className='tabular-nums text-foreground'>{amount}</dd>
         </dl>

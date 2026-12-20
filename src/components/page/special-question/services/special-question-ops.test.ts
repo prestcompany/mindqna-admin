@@ -9,6 +9,7 @@ import {
   purchaseSummary,
   refundReasonError,
   voteBars,
+  spaceSpecialTitle,
 } from './special-question-ops';
 
 test('paid totals skip a zero currency and format with commas', () => {
@@ -98,4 +99,9 @@ test('only a paid, unrefunded purchase can be refunded', () => {
 
 test('via labels', () => {
   assert.deepEqual(OPEN_VIA_LABEL, { free: '무료', purchase: '결제' });
+});
+
+test('an empty space-special title falls back to the question number', () => {
+  assert.equal(spaceSpecialTitle({ title: '첫 데이트', questionId: 3 }), '첫 데이트');
+  assert.equal(spaceSpecialTitle({ title: ' ', questionId: 3 }), '질문 #3');
 });

@@ -5,6 +5,7 @@ import {
   OPEN_VIA_LABEL,
   canRefund,
   formatAmount,
+  spaceSpecialTitle,
 } from '@/components/page/special-question/services/special-question-ops';
 import TableRowActions from '@/components/shared/ui/table-row-actions';
 import { Badge } from '@/components/ui/badge';
@@ -67,7 +68,7 @@ function SpaceSpecialQuestionsTab({ spaceId, active }: { spaceId: string; active
           </Badge>
           <div className='min-w-0 flex-1'>
             <div className='flex min-w-0 items-baseline gap-2'>
-              <span className='truncate text-sm font-medium text-foreground'>{row.title}</span>
+              <span className='truncate text-sm font-medium text-foreground'>{spaceSpecialTitle(row)}</span>
               <span className='shrink-0 text-xs text-muted-foreground'>{ANSWER_TYPE_LABEL[row.answerType]}</span>
             </div>
             <div className='truncate text-xs tabular-nums text-muted-foreground'>
@@ -98,7 +99,7 @@ function SpaceSpecialQuestionsTab({ spaceId, active }: { spaceId: string; active
           <div className='w-8 shrink-0'>
             {canRefund(row) ? (
               <TableRowActions
-                triggerLabel={`${row.title} 작업 열기`}
+                triggerLabel={`${spaceSpecialTitle(row)} 작업 열기`}
                 items={[{ label: '환불', onClick: () => setRefunding(row) }]}
               />
             ) : null}

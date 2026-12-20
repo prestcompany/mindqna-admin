@@ -97,3 +97,8 @@ export function canRefund(row: {
 }): boolean {
   return row.openedVia === 'purchase' && !row.refundedAt && row.paidCurrency !== null && row.paidAmount !== null;
 }
+
+/** 서버가 ko 제목을 못 읽으면 빈 문자열을 준다. 그때는 질문 번호로 부른다. */
+export function spaceSpecialTitle(row: { title: string; questionId: number }): string {
+  return row.title.trim() || `질문 #${row.questionId}`;
+}
