@@ -19,6 +19,7 @@ import SpaceDiariesTab from './tabs/SpaceDiariesTab';
 import SpaceMembersTab from './tabs/SpaceMembersTab';
 import SpacePetInteriorTab from './tabs/SpacePetInteriorTab';
 import SpaceSchedulesTab from './tabs/SpaceSchedulesTab';
+import SpaceSpecialQuestionsTab from './tabs/SpaceSpecialQuestionsTab';
 
 interface SpaceDetailSheetProps {
   open: boolean;
@@ -72,6 +73,7 @@ function SpaceDetailSheet({ open, space, onClose, copyId, initialTab, onRemovePr
                 <TabsTrigger value='members'>멤버</TabsTrigger>
                 <TabsTrigger value='cards'>카드/답변</TabsTrigger>
                 <TabsTrigger value='coins'>재화 내역</TabsTrigger>
+                <TabsTrigger value='special-questions'>스페셜 질문</TabsTrigger>
                 <TabsTrigger value='diaries'>일기</TabsTrigger>
                 <TabsTrigger value='schedules'>일정</TabsTrigger>
                 <TabsTrigger value='pet'>펫/인테리어</TabsTrigger>
@@ -93,13 +95,21 @@ function SpaceDetailSheet({ open, space, onClose, copyId, initialTab, onRemovePr
               )}
             </TabsContent>
             <TabsContent value='members'>
-              <SpaceMembersTab spaceId={id} active={tab === 'members'} copyId={copyId} onRemoveProfile={onRemoveProfile} />
+              <SpaceMembersTab
+                spaceId={id}
+                active={tab === 'members'}
+                copyId={copyId}
+                onRemoveProfile={onRemoveProfile}
+              />
             </TabsContent>
             <TabsContent value='cards'>
               <SpaceCardsTab spaceId={id} active={tab === 'cards'} />
             </TabsContent>
             <TabsContent value='coins'>
               <SpaceCoinsTab spaceId={id} active={tab === 'coins'} />
+            </TabsContent>
+            <TabsContent value='special-questions'>
+              <SpaceSpecialQuestionsTab spaceId={id} active={tab === 'special-questions'} />
             </TabsContent>
             <TabsContent value='diaries'>
               <SpaceDiariesTab spaceId={id} active={tab === 'diaries'} />

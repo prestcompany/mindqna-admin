@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet } from '@/components/ui/sheet';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import useSpecialQuestions from '@/hooks/useSpecialQuestions';
 import { toErrorMessage } from '@/lib/error-message';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -32,7 +33,10 @@ import {
   filterQuestions,
   missingLocales,
 } from './services/special-question-form';
+import { purchaseSummary } from './services/special-question-ops';
 import SpecialQuestionForm from './SpecialQuestionForm';
+import SpecialQuestionReorder from './SpecialQuestionReorder';
+import SpecialQuestionStats from './SpecialQuestionStats';
 
 function QuestionThumb({ src, bgColor, alt }: { src: string; bgColor: string; alt: string }) {
   const [failed, setFailed] = useState(false);
@@ -71,6 +75,8 @@ function SpecialQuestionList() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [removing, setRemoving] = useState<AdminSpecialQuestion | null>(null);
   const [filter, setFilter] = useState<SpecialQuestionFilter>('all');
+  const [reordering, setReordering] = useState(false);
+  const [sheetTab, setSheetTab] = useState<'form' | 'stats'>('form');
   const now = new Date();
   const shown = filterQuestions(items, filter);
 
@@ -171,14 +177,29 @@ function SpecialQuestionList() {
       cell: ({ row }) => <span className='tabular-nums'>{row.original.openedSpaceCount.toLocaleString()}</span>,
     },
     {
+      id: 'purchase',
+      header: '결제',
+      size: 160,
+      cell: ({ row }) => {
+        const summary = purchaseSummary(row.original);
+        if (!summary) return <span className='text-muted-foreground'>-</span>;
+        return (
+          <div className='min-w-0 tabular-nums'>
+            <div>{summary.count}</div>
+            {summary.paid ? <div className='truncate text-xs text-muted-foreground'>{summary.paid}</div> : null}
+          </div>
+        );
+      },
+    },
+    {
       id: 'actions',
       header: '관리',
       size: 64,
       cell: ({ row }) => (
         <TableRowActions
           items={[
-            { label: '수정', onClick: () => setEditing({ mode: 'edit', question: row.original }) },
-            { label: '복제', onClick: () => setEditing({ mode: 'copy', question: row.original }) },
+            { label: '수정', onClick: () => openSheet({ mode: 'edit', question: row.original }) },
+            { label: '복제', onClick: () => openSheet({ mode: 'copy', question: row.original }) },
             {
               label: row.original.openedSpaceCount > 0 ? '삭제 (열린 질문은 비공개로)' : '삭제',
               onClick: () => setRemoving(row.original),
@@ -190,6 +211,25 @@ function SpecialQuestionList() {
       ),
     },
   ];
+
+  const openSheet = (next: Editing) => {
+    setSheetTab('form');
+    setEditing(next);
+  };
+
+  const form = editing ? (
+    <SpecialQuestionForm
+      key={editing.mode === 'create' ? 'new' : `${editing.mode}-${editing.question.id}`}
+      init={editing.mode === 'edit' ? editing.question : undefined}
+      copyFrom={editing.mode === 'copy' ? editing.question : undefined}
+      reload={refetch}
+      close={() => setEditing(null)}
+    />
+  ) : null;
+
+  if (reordering) {
+    return <SpecialQuestionReorder items={items} reload={refetch} close={() => setReordering(false)} />;
+  }
 
   return (
     <>
@@ -207,7 +247,15 @@ function SpecialQuestionList() {
           </SelectContent>
         </Select>
         <div className='flex-1' />
-        <Button onClick={() => setEditing({ mode: 'create' })} className={FILTER_CONTROL_CLASS}>
+        <Button
+          variant='outline'
+          onClick={() => setReordering(true)}
+          className={FILTER_CONTROL_CLASS}
+          disabled={isLoading || items.length < 2}
+        >
+          순서 바꾸기
+        </Button>
+        <Button onClick={() => openSheet({ mode: 'create' })} className={FILTER_CONTROL_CLASS}>
           추가
         </Button>
       </FilterBar>
@@ -225,15 +273,23 @@ function SpecialQuestionList() {
 
       <Sheet open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <AdminSideSheetContent title={editing ? SHEET_TITLE[editing.mode] : ''} size='lg'>
-          {editing ? (
-            <SpecialQuestionForm
-              key={editing.mode === 'create' ? 'new' : `${editing.mode}-${editing.question.id}`}
-              init={editing.mode === 'edit' ? editing.question : undefined}
-              copyFrom={editing.mode === 'copy' ? editing.question : undefined}
-              reload={refetch}
-              close={() => setEditing(null)}
-            />
-          ) : null}
+          {editing?.mode === 'edit' ? (
+            <Tabs value={sheetTab} onValueChange={(v) => setSheetTab(v as 'form' | 'stats')} className='w-full'>
+              <TabsList className='mb-4'>
+                <TabsTrigger value='form'>설정</TabsTrigger>
+                <TabsTrigger value='stats'>현황</TabsTrigger>
+              </TabsList>
+              {/* 현황을 보고 와도 고치던 값이 남도록 설정 탭은 늘 붙여 둔다. */}
+              <TabsContent value='form' forceMount className='mt-0 data-[state=inactive]:hidden'>
+                {form}
+              </TabsContent>
+              <TabsContent value='stats' className='mt-0'>
+                <SpecialQuestionStats question={editing.question} active={sheetTab === 'stats'} />
+              </TabsContent>
+            </Tabs>
+          ) : (
+            form
+          )}
         </AdminSideSheetContent>
       </Sheet>
 
