@@ -279,6 +279,60 @@ function toVoteLabel(label: Record<SpecialLocale, string>): SpecialVoteLabel {
   return result;
 }
 
+/** 복제: 같은 값으로 새 질문을 만든다. 비공개로 시작하고 순서는 맨 뒤, 투표 선택지는 다시 고칠 수 있다. */
+export function toCopyFormValues(question: AdminSpecialQuestion): SpecialQuestionFormValues {
+  return { ...toFormValues({ ...question, openedSpaceCount: 0 }), isPublished: false, sortOrder: '' };
+}
+
+/** 공개하려면 채워야 하는데 빠진 언어. 문구나 투표 선택지 문구 중 하나라도 없으면 빠진 것으로 본다. */
+export function missingLocales(question: AdminSpecialQuestion): SpecialLocale[] {
+  return SPECIAL_LOCALES.filter((locale) => {
+    if (!question.texts[locale]) return true;
+    if (question.answerType !== 'vote') return false;
+    return (question.answerConfig?.options ?? []).some((option) => !option.label[locale]);
+  });
+}
+
+export type SpecialQuestionFilter = 'all' | 'published' | 'unpublished' | 'missing';
+
+export const FILTER_LABEL: Record<SpecialQuestionFilter, string> = {
+  all: '전체',
+  published: '공개',
+  unpublished: '비공개',
+  missing: '번역 빠짐',
+};
+
+export function filterQuestions(items: AdminSpecialQuestion[], filter: SpecialQuestionFilter): AdminSpecialQuestion[] {
+  switch (filter) {
+    case 'published':
+      return items.filter((q) => q.isPublished);
+    case 'unpublished':
+      return items.filter((q) => !q.isPublished);
+    case 'missing':
+      return items.filter((q) => missingLocales(q).length > 0);
+    default:
+      return items;
+  }
+}
+
+/**
+ * 공개 중인 질문의 여는 조건(가격·무료 기간·조건·프리미엄)이 바뀌는지.
+ * 예전 가격을 보던 멤버가 있을 수 있어 저장 전에 한 번 더 확인한다.
+ */
+export function unlockChanged(before: AdminSpecialQuestion, body: SpecialQuestionBody): boolean {
+  const same = (a: string | null, b: string | null) =>
+    (a ? new Date(a).getTime() : null) === (b ? new Date(b).getTime() : null);
+  return (
+    before.priceCurrency !== body.priceCurrency ||
+    before.priceAmount !== body.priceAmount ||
+    !same(before.freeFrom, body.freeFrom) ||
+    !same(before.freeUntil, body.freeUntil) ||
+    before.unlockCondition?.type !== body.unlockCondition?.type ||
+    before.unlockCondition?.count !== body.unlockCondition?.count ||
+    before.premiumOnly !== body.premiumOnly
+  );
+}
+
 export function toSpecialQuestionBody(values: SpecialQuestionFormValues): SpecialQuestionBody {
   const sortOrder = values.sortOrder.trim();
   return {

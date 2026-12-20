@@ -2,12 +2,23 @@ import { uploadSingleFile } from '@/client/assets';
 import {
   AdminSpecialQuestion,
   SPECIAL_LOCALES,
+  SpecialQuestionBody,
   createSpecialQuestion,
   updateSpecialQuestion,
 } from '@/client/special-question';
 import { DatePicker } from '@/components/shared/ui/date-picker';
 import { DefinitionRow, PanelBand } from '@/components/shared/ui/definition-row';
 import { Segmented } from '@/components/shared/ui/segmented';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -27,13 +38,18 @@ import {
   describeFormUnlock,
   serverRuleProblems,
   specialQuestionFormSchema,
+  toCopyFormValues,
   toFormValues,
   toSpecialQuestionBody,
+  unlockChanged,
 } from './services/special-question-form';
 import VoteOptionsEditor from './VoteOptionsEditor';
 
 type Props = {
+  /** 고칠 질문. 없으면 새로 만든다. */
   init?: AdminSpecialQuestion;
+  /** 새로 만들 때 값을 채워 올 질문(복제). */
+  copyFrom?: AdminSpecialQuestion;
   reload: () => Promise<unknown>;
   close: () => void;
 };
@@ -119,15 +135,17 @@ function DateTimeField({
   );
 }
 
-function SpecialQuestionForm({ init, reload, close }: Props) {
+function SpecialQuestionForm({ init, copyFrom, reload, close }: Props) {
   const [saving, setSaving] = useState(false);
+  // 공개 중인 질문의 여는 조건을 바꿀 때 확인을 기다리는 저장 내용
+  const [pendingBody, setPendingBody] = useState<SpecialQuestionBody | null>(null);
   const [uploading, setUploading] = useState(false);
   const [serverProblems, setServerProblems] = useState<ServerProblem[]>([]);
   const fileInput = useRef<HTMLInputElement | null>(null);
   const opened = (init?.openedSpaceCount ?? 0) > 0;
   const form = useForm<SpecialQuestionFormValues>({
     resolver: zodResolver(specialQuestionFormSchema),
-    defaultValues: toFormValues(init),
+    defaultValues: init ? toFormValues(init) : copyFrom ? toCopyFormValues(copyFrom) : toFormValues(),
   });
 
   const values = useWatch({ control: form.control }) as SpecialQuestionFormValues;
@@ -135,6 +153,14 @@ function SpecialQuestionForm({ init, reload, close }: Props) {
 
   const save = async (next: SpecialQuestionFormValues) => {
     const body = toSpecialQuestionBody(next);
+    if (init?.isPublished && body.isPublished && unlockChanged(init, body)) {
+      setPendingBody(body);
+      return;
+    }
+    await submit(body);
+  };
+
+  const submit = async (body: SpecialQuestionBody) => {
     setSaving(true);
     setServerProblems([]);
     try {
@@ -532,6 +558,30 @@ function SpecialQuestionForm({ init, reload, close }: Props) {
           </div>
         </div>
       </form>
+
+      <AlertDialog open={pendingBody !== null} onOpenChange={(open) => !open && setPendingBody(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>공개 중인 질문의 여는 조건을 바꿀까요?</AlertDialogTitle>
+            <AlertDialogDescription>
+              가격, 무료 기간, 무료 조건, 프리미엄 전용 중 하나가 바뀝니다. 앱에서 예전 조건을 보고 있던 멤버가 있을 수
+              있고, 바뀐 조건은 앱 목록에 조금 늦게 반영됩니다.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const body = pendingBody;
+                setPendingBody(null);
+                if (body) void submit(body);
+              }}
+            >
+              바꾸고 저장
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Form>
   );
 }

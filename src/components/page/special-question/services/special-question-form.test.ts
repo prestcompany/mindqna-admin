@@ -5,10 +5,14 @@ import {
   SpecialQuestionFormValues,
   codePointLength,
   describeUnlock,
+  filterQuestions,
   formProblems,
+  missingLocales,
   serverRuleProblems,
+  toCopyFormValues,
   toFormValues,
   toSpecialQuestionBody,
+  unlockChanged,
 } from './special-question-form';
 
 const LOCALES = ['ko', 'en', 'zh', 'zhTw', 'ja', 'es', 'id'] as const;
@@ -249,4 +253,68 @@ test('sortOrder must fit a 32-bit integer', () => {
   assert.deepEqual(paths(base({ sortOrder: '2147483647' })), []);
   assert.deepEqual(paths(base({ sortOrder: '2147483648' })), ['sortOrder']);
   assert.deepEqual(paths(base({ sortOrder: '-1' })), ['sortOrder']);
+});
+
+test('missingLocales counts both texts and vote labels', () => {
+  const full = Object.fromEntries(LOCALES.map((l) => [l, { title: 't', tag: 'g' }])) as AdminSpecialQuestion['texts'];
+  const labels = { ko: 'x', en: 'x', zh: 'x', zhTw: 'x', ja: 'x', es: 'x', id: 'x' };
+  const vote = question({
+    texts: full,
+    answerConfig: {
+      version: 1,
+      options: [
+        { key: 'a', label: labels },
+        { key: 'b', label: { ko: 'x', en: 'x', zh: 'x', zhTw: 'x', es: 'x', id: 'x' } },
+      ],
+    },
+  });
+  assert.deepEqual(missingLocales(vote), ['ja']);
+  assert.deepEqual(missingLocales(question({ answerType: 'text', answerConfig: null, texts: full })), []);
+  assert.deepEqual(missingLocales(question({ answerType: 'text', answerConfig: null })), [
+    'en',
+    'zh',
+    'zhTw',
+    'ja',
+    'es',
+    'id',
+  ]);
+});
+
+test('filterQuestions splits published, unpublished and missing translations', () => {
+  const full = Object.fromEntries(LOCALES.map((l) => [l, { title: 't', tag: 'g' }])) as AdminSpecialQuestion['texts'];
+  const items = [
+    question({ id: 1, answerType: 'text', answerConfig: null, texts: full, isPublished: true }),
+    question({ id: 2, answerType: 'text', answerConfig: null, texts: full, isPublished: false }),
+    question({ id: 3, answerType: 'text', answerConfig: null, isPublished: false }),
+  ];
+  const ids = (filter: Parameters<typeof filterQuestions>[1]) => filterQuestions(items, filter).map((q) => q.id);
+  assert.deepEqual(ids('all'), [1, 2, 3]);
+  assert.deepEqual(ids('published'), [1]);
+  assert.deepEqual(ids('unpublished'), [2, 3]);
+  assert.deepEqual(ids('missing'), [3]);
+});
+
+test('a copy starts unpublished, at the end, with editable vote options', () => {
+  const values = toCopyFormValues(question({ openedSpaceCount: 5, isPublished: true, sortOrder: 2 }));
+  assert.equal(values.isPublished, false);
+  assert.equal(values.sortOrder, '');
+  assert.deepEqual(
+    values.voteOptions.map((o) => [o.key, o.locked]),
+    [
+      ['a', false],
+      ['b', false],
+    ],
+  );
+  assert.equal(values.texts.ko.title, '제목');
+});
+
+test('unlockChanged sees price, period, condition and premium changes only', () => {
+  const saved = question({ freeUntil: '2026-12-24T15:00:00.000Z', priceCurrency: 'heart', priceAmount: 500 });
+  const body = () => toSpecialQuestionBody(toFormValues(saved));
+  assert.equal(unlockChanged(saved, body()), false);
+  assert.equal(unlockChanged(saved, { ...body(), texts: { ko: { title: '새 제목', tag: '태그' } } }), false);
+  assert.equal(unlockChanged(saved, { ...body(), priceAmount: 600 }), true);
+  assert.equal(unlockChanged(saved, { ...body(), freeUntil: null }), true);
+  assert.equal(unlockChanged(saved, { ...body(), unlockCondition: { type: 'diaryCount', count: 3 } }), true);
+  assert.equal(unlockChanged(saved, { ...body(), premiumOnly: true }), true);
 });

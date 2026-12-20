@@ -1,4 +1,4 @@
-import { AdminSpecialQuestion, SPECIAL_LOCALES, removeSpecialQuestion } from '@/client/special-question';
+import { AdminSpecialQuestion, removeSpecialQuestion } from '@/client/special-question';
 import { formatKstDateTime } from '@/components/page/banner/services/banner-period';
 import AdminSideSheetContent from '@/components/shared/ui/admin-side-sheet-content';
 import DataTable from '@/components/shared/ui/data-table';
@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet } from '@/components/ui/sheet';
 import useSpecialQuestions from '@/hooks/useSpecialQuestions';
 import { toErrorMessage } from '@/lib/error-message';
@@ -23,7 +24,14 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { ImageOff } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { ANSWER_TYPE_LABEL, describeUnlock } from './services/special-question-form';
+import {
+  ANSWER_TYPE_LABEL,
+  FILTER_LABEL,
+  SpecialQuestionFilter,
+  describeUnlock,
+  filterQuestions,
+  missingLocales,
+} from './services/special-question-form';
 import SpecialQuestionForm from './SpecialQuestionForm';
 
 function QuestionThumb({ src, bgColor, alt }: { src: string; bgColor: string; alt: string }) {
@@ -45,12 +53,26 @@ function QuestionThumb({ src, bgColor, alt }: { src: string; bgColor: string; al
   );
 }
 
+type Editing =
+  | { mode: 'create' }
+  | { mode: 'edit'; question: AdminSpecialQuestion }
+  | { mode: 'copy'; question: AdminSpecialQuestion };
+
+const SHEET_TITLE: Record<Editing['mode'], string> = {
+  create: '스페셜 질문 추가',
+  edit: '스페셜 질문 수정',
+  copy: '스페셜 질문 복제',
+};
+
+const FILTERS = Object.keys(FILTER_LABEL) as SpecialQuestionFilter[];
+
 function SpecialQuestionList() {
   const { items, isLoading, refetch } = useSpecialQuestions();
-  // undefined: 닫힘, null: 새로 만들기
-  const [editing, setEditing] = useState<AdminSpecialQuestion | null | undefined>(undefined);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [removing, setRemoving] = useState<AdminSpecialQuestion | null>(null);
+  const [filter, setFilter] = useState<SpecialQuestionFilter>('all');
   const now = new Date();
+  const shown = filterQuestions(items, filter);
 
   const remove = async () => {
     if (!removing) return;
@@ -91,7 +113,7 @@ function SpecialQuestionList() {
       header: '제목',
       size: 260,
       cell: ({ row }) => {
-        const missing = SPECIAL_LOCALES.filter((locale) => !row.original.texts[locale]);
+        const missing = missingLocales(row.original);
         return (
           <div className='min-w-0'>
             <div className='truncate font-medium text-foreground'>{row.original.texts.ko.title}</div>
@@ -155,7 +177,8 @@ function SpecialQuestionList() {
       cell: ({ row }) => (
         <TableRowActions
           items={[
-            { label: '수정', onClick: () => setEditing(row.original) },
+            { label: '수정', onClick: () => setEditing({ mode: 'edit', question: row.original }) },
+            { label: '복제', onClick: () => setEditing({ mode: 'copy', question: row.original }) },
             {
               label: row.original.openedSpaceCount > 0 ? '삭제 (열린 질문은 비공개로)' : '삭제',
               onClick: () => setRemoving(row.original),
@@ -171,27 +194,44 @@ function SpecialQuestionList() {
   return (
     <>
       <FilterBar>
+        <Select value={filter} onValueChange={(v: string) => setFilter(v as SpecialQuestionFilter)}>
+          <SelectTrigger className={`w-[140px] ${FILTER_CONTROL_CLASS}`} aria-label='보기'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {FILTERS.map((value) => (
+              <SelectItem key={value} value={value}>
+                {FILTER_LABEL[value]} {filterQuestions(items, value).length}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <div className='flex-1' />
-        <Button onClick={() => setEditing(null)} className={FILTER_CONTROL_CLASS}>
+        <Button onClick={() => setEditing({ mode: 'create' })} className={FILTER_CONTROL_CLASS}>
           추가
         </Button>
       </FilterBar>
 
       <DataTable
         columns={columns}
-        data={items}
+        data={shown}
         loading={isLoading}
-        emptyState={<span className='text-sm text-muted-foreground'>스페셜 질문이 없습니다.</span>}
+        emptyState={
+          <span className='text-sm text-muted-foreground'>
+            {items.length === 0 ? '스페셜 질문이 없습니다.' : '조건에 맞는 질문이 없습니다.'}
+          </span>
+        }
       />
 
-      <Sheet open={editing !== undefined} onOpenChange={(open) => !open && setEditing(undefined)}>
-        <AdminSideSheetContent title={editing ? '스페셜 질문 수정' : '스페셜 질문 추가'} size='lg'>
-          {editing !== undefined ? (
+      <Sheet open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        <AdminSideSheetContent title={editing ? SHEET_TITLE[editing.mode] : ''} size='lg'>
+          {editing ? (
             <SpecialQuestionForm
-              key={editing?.id ?? 'new'}
-              init={editing ?? undefined}
+              key={editing.mode === 'create' ? 'new' : `${editing.mode}-${editing.question.id}`}
+              init={editing.mode === 'edit' ? editing.question : undefined}
+              copyFrom={editing.mode === 'copy' ? editing.question : undefined}
               reload={refetch}
-              close={() => setEditing(undefined)}
+              close={() => setEditing(null)}
             />
           ) : null}
         </AdminSideSheetContent>
