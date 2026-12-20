@@ -3,9 +3,12 @@ import { formatKstDateTime } from '@/components/page/banner/services/banner-peri
 import { DefinitionRow, PanelBand } from '@/components/shared/ui/definition-row';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Copy, Pencil, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import type React from 'react';
 import { ANSWER_TYPE_LABEL, describeUnlock, missingLocales } from './services/special-question-form';
+import SpecialQuestionStats from './SpecialQuestionStats';
 
 type Props = {
   question: AdminSpecialQuestion;
@@ -37,6 +40,7 @@ const muted = <span className='text-muted-foreground'>없음</span>;
 
 /** 행을 누르면 오른쪽 패널에 뜨는 읽기 전용 상세. 고치기는 가운데 모달에서 한다. */
 function SpecialQuestionDetail({ question, now, onEdit, onCopy, onRemove }: Props) {
+  const [tab, setTab] = useState<'info' | 'stats'>('info');
   const opened = question.openedSpaceCount > 0;
   const missing = missingLocales(question);
   const options = question.answerType === 'vote' ? (question.answerConfig?.options ?? []) : [];
@@ -93,95 +97,110 @@ function SpecialQuestionDetail({ question, now, onEdit, onCopy, onRemove }: Prop
         </div>
       </div>
 
-      <PanelBand title='재화' />
-      <Row label='여는 조건'>
-        <ul className='space-y-0.5'>
-          {describeUnlock(question, now).map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      </Row>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as 'info' | 'stats')} className='w-full'>
+        <div className='border-b border-border px-4 py-2'>
+          <TabsList>
+            <TabsTrigger value='info'>정보</TabsTrigger>
+            <TabsTrigger value='stats'>현황</TabsTrigger>
+          </TabsList>
+        </div>
+        <TabsContent value='stats' className='mt-0 px-6 py-4'>
+          <SpecialQuestionStats question={question} active={tab === 'stats'} />
+        </TabsContent>
+        <TabsContent value='info' className='mt-0'>
+          <PanelBand title='재화' />
+          <Row label='여는 조건'>
+            <ul className='space-y-0.5'>
+              {describeUnlock(question, now).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </Row>
 
-      <PanelBand title='겉모습' />
-      <Row label='배경 키컬러'>
-        <Swatch color={question.bgColor} />
-      </Row>
-      <Row label='포인트 색'>
-        <Swatch color={question.pointColor} />
-      </Row>
+          <PanelBand title='겉모습' />
+          <Row label='배경 키컬러'>
+            <Swatch color={question.bgColor} />
+          </Row>
+          <Row label='포인트 색'>
+            <Swatch color={question.pointColor} />
+          </Row>
 
-      <PanelBand title='문구' />
-      <div className='overflow-x-auto border-b border-border'>
-        <table className='w-full min-w-[560px] text-sm'>
-          <thead>
-            <tr className='border-b border-border text-left text-xs text-muted-foreground'>
-              <th scope='col' className='w-14 px-4 py-2 font-medium'>
-                언어
-              </th>
-              <th scope='col' className='px-2 py-2 font-medium'>
-                제목
-              </th>
-              <th scope='col' className='px-2 py-2 font-medium'>
-                태그
-              </th>
-              <th scope='col' className='py-2 pl-2 pr-4 font-medium'>
-                잠금 안내
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {SPECIAL_LOCALES.map((locale) => {
-              const text = question.texts[locale];
-              return (
-                <tr key={locale} className='border-b border-border align-top last:border-b-0'>
-                  <th scope='row' className='px-4 py-2 text-left font-mono text-xs font-medium'>
-                    {locale}
+          <PanelBand title='문구' />
+          <div className='overflow-x-auto border-b border-border'>
+            <table className='w-full min-w-[560px] text-sm'>
+              <thead>
+                <tr className='border-b border-border text-left text-xs text-muted-foreground'>
+                  <th scope='col' className='w-14 px-4 py-2 font-medium'>
+                    언어
                   </th>
-                  <td className='break-words px-2 py-2'>{text?.title ?? muted}</td>
-                  <td className='break-words px-2 py-2'>{text?.tag ?? muted}</td>
-                  <td className='break-words py-2 pl-2 pr-4'>
-                    {text ? (text.lockGuide ?? <span className='text-muted-foreground'>기본 문구</span>) : muted}
-                  </td>
+                  <th scope='col' className='px-2 py-2 font-medium'>
+                    제목
+                  </th>
+                  <th scope='col' className='px-2 py-2 font-medium'>
+                    태그
+                  </th>
+                  <th scope='col' className='py-2 pl-2 pr-4 font-medium'>
+                    잠금 안내
+                  </th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody>
+                {SPECIAL_LOCALES.map((locale) => {
+                  const text = question.texts[locale];
+                  return (
+                    <tr key={locale} className='border-b border-border align-top last:border-b-0'>
+                      <th scope='row' className='px-4 py-2 text-left font-mono text-xs font-medium'>
+                        {locale}
+                      </th>
+                      <td className='break-words px-2 py-2'>{text?.title ?? muted}</td>
+                      <td className='break-words px-2 py-2'>{text?.tag ?? muted}</td>
+                      <td className='break-words py-2 pl-2 pr-4'>
+                        {text ? (text.lockGuide ?? <span className='text-muted-foreground'>기본 문구</span>) : muted}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-      {options.length > 0 ? (
-        <>
-          <PanelBand title='선택지' />
-          {options.map((option) => {
-            const lacking = SPECIAL_LOCALES.filter((locale) => !option.label[locale]);
-            return (
-              <Row key={option.key} label={option.key}>
-                <div>{option.label.ko}</div>
-                {lacking.length > 0 ? (
-                  <div className='text-xs text-muted-foreground'>번역 없음: {lacking.join(', ')}</div>
-                ) : null}
-              </Row>
-            );
-          })}
-        </>
-      ) : null}
+          {options.length > 0 ? (
+            <>
+              <PanelBand title='선택지' />
+              {options.map((option) => {
+                const lacking = SPECIAL_LOCALES.filter((locale) => !option.label[locale]);
+                return (
+                  <Row key={option.key} label={option.key}>
+                    <div>{option.label.ko}</div>
+                    {lacking.length > 0 ? (
+                      <div className='text-xs text-muted-foreground'>번역 없음: {lacking.join(', ')}</div>
+                    ) : null}
+                  </Row>
+                );
+              })}
+            </>
+          ) : null}
 
-      <PanelBand title='공개' />
-      <Row label='첫 공개'>
-        <span className='tabular-nums'>{question.publishedAt ? formatKstDateTime(question.publishedAt) : muted}</span>
-      </Row>
-      <Row label='순서'>
-        <span className='tabular-nums'>{question.sortOrder}</span>
-      </Row>
-      <Row label='연 공간'>
-        <span className='tabular-nums'>{question.openedSpaceCount.toLocaleString()}</span>
-      </Row>
-      <Row label='만든 때'>
-        <span className='tabular-nums'>{formatKstDateTime(question.createdAt)}</span>
-      </Row>
-      <Row label='고친 때'>
-        <span className='tabular-nums'>{formatKstDateTime(question.updatedAt)}</span>
-      </Row>
+          <PanelBand title='공개' />
+          <Row label='첫 공개'>
+            <span className='tabular-nums'>
+              {question.publishedAt ? formatKstDateTime(question.publishedAt) : muted}
+            </span>
+          </Row>
+          <Row label='순서'>
+            <span className='tabular-nums'>{question.sortOrder}</span>
+          </Row>
+          <Row label='연 공간'>
+            <span className='tabular-nums'>{question.openedSpaceCount.toLocaleString()}</span>
+          </Row>
+          <Row label='만든 때'>
+            <span className='tabular-nums'>{formatKstDateTime(question.createdAt)}</span>
+          </Row>
+          <Row label='고친 때'>
+            <span className='tabular-nums'>{formatKstDateTime(question.updatedAt)}</span>
+          </Row>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

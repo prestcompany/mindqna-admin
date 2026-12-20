@@ -32,8 +32,10 @@ import {
   filterQuestions,
   missingLocales,
 } from './services/special-question-form';
+import { purchaseSummary } from './services/special-question-ops';
 import SpecialQuestionDetail from './SpecialQuestionDetail';
 import SpecialQuestionEditorDialog, { SpecialQuestionEditing } from './SpecialQuestionEditorDialog';
+import SpecialQuestionReorder from './SpecialQuestionReorder';
 
 function QuestionThumb({ src, bgColor, alt }: { src: string; bgColor: string; alt: string }) {
   const [failed, setFailed] = useState(false);
@@ -64,6 +66,7 @@ function SpecialQuestionList() {
   const viewing = viewingId === null ? null : (items.find((q) => q.id === viewingId) ?? null);
   const [removing, setRemoving] = useState<AdminSpecialQuestion | null>(null);
   const [filter, setFilter] = useState<SpecialQuestionFilter>('all');
+  const [reordering, setReordering] = useState(false);
   const now = new Date();
   const shown = filterQuestions(items, filter);
 
@@ -165,6 +168,21 @@ function SpecialQuestionList() {
       cell: ({ row }) => <span className='tabular-nums'>{row.original.openedSpaceCount.toLocaleString()}</span>,
     },
     {
+      id: 'purchase',
+      header: '결제',
+      size: 160,
+      cell: ({ row }) => {
+        const summary = purchaseSummary(row.original);
+        if (!summary) return <span className='text-muted-foreground'>-</span>;
+        return (
+          <div className='min-w-0 tabular-nums'>
+            <div>{summary.count}</div>
+            {summary.paid ? <div className='truncate text-xs text-muted-foreground'>{summary.paid}</div> : null}
+          </div>
+        );
+      },
+    },
+    {
       id: 'actions',
       header: '관리',
       size: 64,
@@ -185,6 +203,10 @@ function SpecialQuestionList() {
     },
   ];
 
+  if (reordering) {
+    return <SpecialQuestionReorder items={items} reload={refetch} close={() => setReordering(false)} />;
+  }
+
   return (
     <>
       <FilterBar>
@@ -201,6 +223,14 @@ function SpecialQuestionList() {
           </SelectContent>
         </Select>
         <div className='flex-1' />
+        <Button
+          variant='outline'
+          onClick={() => setReordering(true)}
+          className={FILTER_CONTROL_CLASS}
+          disabled={isLoading || items.length < 2}
+        >
+          순서 바꾸기
+        </Button>
         <Button onClick={() => setEditing({ mode: 'create' })} className={FILTER_CONTROL_CLASS}>
           추가
         </Button>
@@ -222,6 +252,7 @@ function SpecialQuestionList() {
         <AdminSideSheetContent title='스페셜 질문' size='lg'>
           {viewing ? (
             <SpecialQuestionDetail
+              key={viewing.id}
               question={viewing}
               now={now}
               onEdit={() => setEditing({ mode: 'edit', question: viewing })}

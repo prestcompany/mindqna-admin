@@ -1,4 +1,5 @@
 import client from './@base';
+import type { SearchPageResult } from './types';
 
 export const SPECIAL_LOCALES = ['ko', 'en', 'zh', 'zhTw', 'ja', 'es', 'id'] as const;
 export type SpecialLocale = (typeof SPECIAL_LOCALES)[number];
@@ -41,6 +42,10 @@ export type AdminSpecialQuestion = {
   publishedAt: string | null;
   /** 이 질문이 열린 공간 수. 1 이상이면 답변 방식·선택지 key 를 바꿀 수 없고 지울 수도 없다. */
   openedSpaceCount: number;
+  /** 결제로 연 공간 수. 예전 서버는 주지 않는다. */
+  purchaseOpenCount?: number;
+  /** 결제 합계(환불 포함 총액). 예전 서버는 주지 않는다. */
+  paidAmount?: { heart: number; star: number };
   createdAt: string;
   updatedAt: string;
 };
@@ -88,6 +93,85 @@ export async function updateSpecialQuestion(id: number, body: SpecialQuestionBod
 /** 연 공간이 있으면 400. 없는 id 는 removed: false. */
 export async function removeSpecialQuestion(id: number) {
   const res = await client.delete<{ removed: boolean }>(`/special-question/${id}`);
+
+  return res.data;
+}
+
+type CurrencyTotal = { count: number; amount: number };
+
+export type SpecialQuestionStats = {
+  opened: { free: number; purchase: number };
+  /** 환불 포함 총 결제 */
+  paid: Record<SpecialPriceCurrency, CurrencyTotal>;
+  refunded: Record<SpecialPriceCurrency, CurrencyTotal>;
+  answeredSpaceCount: number;
+  answerCount: number;
+  commentCount: number;
+  /** 투표 질문만. 지금 선택지 순서, 표가 없는 선택지도 들어 있다. */
+  vote: { key: string; count: number }[] | null;
+  /** KST 날짜 `YYYY-MM-DD`, 오늘까지 30일, 빈 날 포함, 오래된 날부터. */
+  daily: { date: string; free: number; purchase: number }[];
+};
+
+export type SpecialOpenVia = 'free' | 'purchase';
+
+export type SpecialOpenRow = {
+  spaceQuestionId: number;
+  spaceId: string;
+  spaceName: string | null;
+  openedAt: string;
+  openedVia: SpecialOpenVia;
+  openedBy: { profileId: string; nickname: string } | null;
+  paidCurrency: SpecialPriceCurrency | null;
+  paidAmount: number | null;
+  refundedAt: string | null;
+  refundReason: string | null;
+  answerCount: number;
+  commentCount: number;
+};
+
+export type SpaceSpecialRow = Omit<SpecialOpenRow, 'spaceId' | 'spaceName'> & {
+  questionId: number;
+  /** ko 제목 */
+  title: string;
+  answerType: SpecialAnswerType;
+};
+
+export async function getSpecialQuestionStats(id: number) {
+  const res = await client.get<SpecialQuestionStats>(`/special-question/${id}/stats`);
+
+  return res.data;
+}
+
+/** 20개씩, 최근 연 것부터. via 를 빼면 전체. */
+export async function getSpecialQuestionOpens(id: number, page: number, via?: SpecialOpenVia) {
+  const res = await client.get<SearchPageResult<SpecialOpenRow>>(`/special-question/${id}/opens`, {
+    params: { page, ...(via ? { via } : {}) },
+  });
+
+  return res.data;
+}
+
+/** 모든 질문 id 를 한 번씩. 순서대로 sortOrder 가 0부터 매겨진다. */
+export async function reorderSpecialQuestions(ids: number[]) {
+  const res = await client.put<{ updated: number }>('/special-question/order', { ids });
+
+  return res.data;
+}
+
+/** 한 공간에 열린 스페셜 질문. 페이지 없음, 최근 연 것부터. */
+export async function getSpaceSpecialQuestions(spaceId: string) {
+  const res = await client.get<{ items: SpaceSpecialRow[] }>(`/space/${spaceId}/special-questions`);
+
+  return res.data;
+}
+
+/** 결제로 연 질문만. 같은 재화·금액을 공간에 돌려주고, 열림·답변·댓글은 그대로 둔다. */
+export async function refundSpaceSpecialQuestion(spaceId: string, spaceQuestionId: number, reason: string) {
+  const res = await client.post<{ refundedAt: string }>(
+    `/space/${spaceId}/special-questions/${spaceQuestionId}/refund`,
+    { reason },
+  );
 
   return res.data;
 }
