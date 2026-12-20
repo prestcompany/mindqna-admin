@@ -27,11 +27,14 @@ export const LIMITS = {
 } as const;
 
 export const ANSWER_TYPE_LABEL: Record<SpecialAnswerType, string> = {
-  text: '글',
+  text: '텍스트',
   photo: '사진',
   voice: '음성',
-  vote: '투표',
+  vote: '보기 선택',
 };
+
+/** 재화: 무료(기간) 또는 유료(하트·별). 서버에는 이 칸이 없고, 보낼 때 기간·가격 중 쓸 것을 고르는 데만 쓴다. */
+export type SpecialPricing = 'free' | 'paid';
 
 export const CURRENCY_LABEL: Record<SpecialPriceCurrency, string> = { heart: '하트', star: '별' };
 
@@ -69,6 +72,7 @@ export type VoteOptionValues = {
 
 export type SpecialQuestionFormValues = {
   answerType: SpecialAnswerType;
+  pricing: SpecialPricing;
   imgUri: string;
   bgColor: string;
   pointColor: string;
@@ -95,6 +99,7 @@ const localeRecord = <T extends z.ZodTypeAny>(item: T) =>
 export const specialQuestionFormSchema = z
   .object({
     answerType: z.enum(['text', 'photo', 'voice', 'vote']),
+    pricing: z.enum(['free', 'paid']),
     imgUri: z.string(),
     bgColor: z.string(),
     pointColor: z.string(),
@@ -118,8 +123,20 @@ export const specialQuestionFormSchema = z
 
 type FormProblem = { path: (string | number)[]; message: string };
 
+/**
+ * 재화 선택에 따라 실제로 보낼 값만 남긴다.
+ * 유료면 무료 기간을 버리고, 무료인데 끝이 없으면 가격을 버린다(끝이 있으면 끝난 뒤 가격으로 쓴다).
+ * 다른 칸은 그대로라 재화를 바꿨다 돌아와도 입력이 남는다.
+ */
+export function effectiveValues(values: SpecialQuestionFormValues): SpecialQuestionFormValues {
+  if (values.pricing === 'paid') return { ...values, freeFrom: '', freeUntil: '' };
+  if (!values.freeUntil) return { ...values, priceCurrency: 'none', priceAmount: '' };
+  return values;
+}
+
 /** 서버 규칙을 화면에서 먼저 본다. 서버가 최종 판정이라 여기서 빠진 것은 서버 400 으로 돌아온다. */
-export function formProblems(values: SpecialQuestionFormValues): FormProblem[] {
+export function formProblems(input: SpecialQuestionFormValues): FormProblem[] {
+  const values = effectiveValues(input);
   const problems: FormProblem[] = [];
   const add = (path: (string | number)[], message: string) => problems.push({ path, message });
 
@@ -180,8 +197,9 @@ export function formProblems(values: SpecialQuestionFormValues): FormProblem[] {
   if (freeFrom && freeUntil && new Date(freeFrom).getTime() >= new Date(freeUntil).getTime()) {
     add(['freeUntil'], '무료 끝은 무료 시작보다 늦어야 합니다.');
   }
-  if (freeUntil && values.priceCurrency === 'none') {
-    add(['priceCurrency'], '무료 기간 끝을 정하면 끝난 뒤 받을 가격이 필요합니다.');
+  if (values.priceCurrency === 'none') {
+    if (values.pricing === 'paid') add(['priceCurrency'], '하트나 별을 골라 주세요.');
+    else if (freeUntil) add(['priceCurrency'], '무료 기간이 끝난 뒤 받을 재화를 골라 주세요.');
   }
 
   if (values.condition !== 'none') {
@@ -232,8 +250,10 @@ export function toFormValues(question?: AdminSpecialQuestion): SpecialQuestionFo
     locked: opened,
   })) ?? [emptyVoteOption(), emptyVoteOption()];
 
+  const hasFreePeriod = Boolean(question?.freeFrom || question?.freeUntil);
   return {
     answerType: question?.answerType ?? 'text',
+    pricing: !hasFreePeriod && question?.priceCurrency ? 'paid' : 'free',
     imgUri: question?.imgUri ?? '',
     bgColor: question?.bgColor ?? DEFAULT_COLORS.bgColor,
     pointColor: question?.pointColor ?? DEFAULT_COLORS.pointColor,
@@ -333,7 +353,8 @@ export function unlockChanged(before: AdminSpecialQuestion, body: SpecialQuestio
   );
 }
 
-export function toSpecialQuestionBody(values: SpecialQuestionFormValues): SpecialQuestionBody {
+export function toSpecialQuestionBody(input: SpecialQuestionFormValues): SpecialQuestionBody {
+  const values = effectiveValues(input);
   const sortOrder = values.sortOrder.trim();
   return {
     answerType: values.answerType,
@@ -394,7 +415,8 @@ export function describeUnlock(question: UnlockFields, now: Date): string[] {
 }
 
 /** 폼 값으로 describeUnlock 을 부른다. 아직 틀린 칸은 없는 것으로 본다. */
-export function describeFormUnlock(values: SpecialQuestionFormValues, now: Date): string[] {
+export function describeFormUnlock(input: SpecialQuestionFormValues, now: Date): string[] {
+  const values = effectiveValues(input);
   const amount = values.priceAmount.trim();
   const count = values.conditionCount.trim();
   return describeUnlock(
@@ -416,7 +438,7 @@ export type ServerProblem = { field: string; text: string };
 /** 서버 문제 줄의 칸 이름(첫 `:` 앞의 첫 토막)을 화면 이름으로. */
 export const SERVER_FIELD_LABEL: Record<string, string> = {
   answerType: '답변 방식',
-  answerConfig: '투표 선택지',
+  answerConfig: '선택지',
   imgUri: '이미지',
   bgColor: '배경색',
   pointColor: '포인트 색',

@@ -9,6 +9,7 @@ import {
   formProblems,
   missingLocales,
   serverRuleProblems,
+  effectiveValues,
   toCopyFormValues,
   toFormValues,
   toSpecialQuestionBody,
@@ -73,9 +74,10 @@ test('a free-period end needs a price, and start must be before end', () => {
 });
 
 test('price and condition counts must be whole numbers in range', () => {
-  assert.deepEqual(paths(base({ priceCurrency: 'star', priceAmount: '0' })), ['priceAmount']);
-  assert.deepEqual(paths(base({ priceCurrency: 'star', priceAmount: '1000001' })), ['priceAmount']);
-  assert.deepEqual(paths(base({ priceCurrency: 'star', priceAmount: '1.5' })), ['priceAmount']);
+  const paid = { pricing: 'paid' as const, priceCurrency: 'star' as const };
+  assert.deepEqual(paths(base({ ...paid, priceAmount: '0' })), ['priceAmount']);
+  assert.deepEqual(paths(base({ ...paid, priceAmount: '1000001' })), ['priceAmount']);
+  assert.deepEqual(paths(base({ ...paid, priceAmount: '1.5' })), ['priceAmount']);
   assert.deepEqual(paths(base({ condition: 'replyCount', conditionCount: '1001' })), ['conditionCount']);
   assert.deepEqual(paths(base({ condition: 'diaryCount', conditionCount: '10' })), []);
 });
@@ -186,8 +188,14 @@ const question = (overrides: Partial<AdminSpecialQuestion>): AdminSpecialQuestio
 });
 
 test('form values round-trip a saved question', () => {
-  const saved = question({ freeFrom: '2026-12-24T15:00:00.000Z', priceCurrency: 'star', priceAmount: 100 });
+  const saved = question({
+    freeFrom: '2026-12-24T15:00:00.000Z',
+    freeUntil: '2026-12-25T15:00:00.000Z',
+    priceCurrency: 'star',
+    priceAmount: 100,
+  });
   const body = toSpecialQuestionBody(toFormValues(saved));
+  assert.equal(body.freeUntil, saved.freeUntil);
   assert.deepEqual(body.answerConfig, saved.answerConfig);
   assert.deepEqual(body.texts, saved.texts);
   assert.equal(body.freeFrom, saved.freeFrom);
@@ -317,4 +325,57 @@ test('unlockChanged sees price, period, condition and premium changes only', () 
   assert.equal(unlockChanged(saved, { ...body(), freeUntil: null }), true);
   assert.equal(unlockChanged(saved, { ...body(), unlockCondition: { type: 'diaryCount', count: 3 } }), true);
   assert.equal(unlockChanged(saved, { ...body(), premiumOnly: true }), true);
+});
+
+test('pricing mode comes from the saved question', () => {
+  assert.equal(toFormValues().pricing, 'free');
+  assert.equal(toFormValues(question({ priceCurrency: 'heart', priceAmount: 500 })).pricing, 'paid');
+  assert.equal(
+    toFormValues(
+      question({ unlockCondition: { type: 'replyCount', count: 5 }, priceCurrency: 'heart', priceAmount: 5 }),
+    ).pricing,
+    'paid',
+  );
+  assert.equal(
+    toFormValues(question({ freeUntil: '2026-12-25T15:00:00.000Z', priceCurrency: 'heart', priceAmount: 5 })).pricing,
+    'free',
+  );
+});
+
+test('paid sends only the price, and needs a currency', () => {
+  const values = base({
+    pricing: 'paid',
+    freeFrom: '2026-12-25T00:00',
+    freeUntil: '2026-12-26T00:00',
+    priceCurrency: 'heart',
+    priceAmount: '300',
+  });
+  const body = toSpecialQuestionBody(values);
+  assert.equal(body.freeFrom, null);
+  assert.equal(body.freeUntil, null);
+  assert.equal(body.priceCurrency, 'heart');
+  assert.equal(body.priceAmount, 300);
+  assert.deepEqual(paths(base({ pricing: 'paid' })), ['priceCurrency']);
+});
+
+test('free with no end drops the price; free with an end keeps it as the after-period price', () => {
+  const open = toSpecialQuestionBody(base({ freeFrom: '2026-12-25T00:00', priceCurrency: 'star', priceAmount: '9' }));
+  assert.equal(open.freeFrom, '2026-12-24T15:00:00.000Z');
+  assert.equal(open.priceCurrency, null);
+  assert.equal(open.priceAmount, null);
+  assert.deepEqual(paths(base({ priceCurrency: 'star', priceAmount: '0' })), []);
+
+  const ending = toSpecialQuestionBody(
+    base({ freeUntil: '2026-12-26T00:00', priceCurrency: 'star', priceAmount: '9' }),
+  );
+  assert.equal(ending.freeUntil, '2026-12-25T15:00:00.000Z');
+  assert.equal(ending.priceCurrency, 'star');
+  assert.equal(ending.priceAmount, 9);
+});
+
+test('switching pricing keeps the other inputs for switching back', () => {
+  const values = base({ pricing: 'paid', freeFrom: '2026-12-25T00:00', priceCurrency: 'heart', priceAmount: '1' });
+  assert.equal(effectiveValues(values).freeFrom, '');
+  assert.equal(values.freeFrom, '2026-12-25T00:00');
+  assert.equal(effectiveValues({ ...values, pricing: 'free' }).freeFrom, '2026-12-25T00:00');
 });
