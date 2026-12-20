@@ -25,12 +25,13 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { toErrorMessage } from '@/lib/error-message';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2, Upload, X } from 'lucide-react';
+import { ChevronDown, Loader2, Upload, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import {
   ANSWER_TYPE_LABEL,
+  DEFAULT_COLORS,
   LIMITS,
   SERVER_FIELD_LABEL,
   ServerProblem,
@@ -135,6 +136,52 @@ function DateTimeField({
   );
 }
 
+/** 하트·별 고르기 + 개수. 유료 가격과 무료 기간이 끝난 뒤 가격에 같이 쓴다. */
+function PriceFields({
+  form,
+  currency,
+}: {
+  form: ReturnType<typeof useForm<SpecialQuestionFormValues>>;
+  currency: SpecialQuestionFormValues['priceCurrency'];
+}) {
+  return (
+    <div className='flex flex-wrap items-start gap-2'>
+      <FormField
+        control={form.control}
+        name='priceCurrency'
+        render={({ field }) => (
+          <FormItem>
+            <Segmented
+              name='priceCurrency'
+              value={field.value}
+              onChange={field.onChange}
+              options={[
+                { value: 'heart', label: '하트' },
+                { value: 'star', label: '별' },
+              ]}
+            />
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+      {currency !== 'none' ? (
+        <FormField
+          control={form.control}
+          name='priceAmount'
+          render={({ field }) => (
+            <FormItem>
+              <FormControl>
+                <Input {...field} aria-label='개수' inputMode='numeric' placeholder='개수' className='w-32' />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function SpecialQuestionForm({ init, copyFrom, reload, close }: Props) {
   const [saving, setSaving] = useState(false);
   // 공개 중인 질문의 여는 조건을 바꿀 때 확인을 기다리는 저장 내용
@@ -149,6 +196,11 @@ function SpecialQuestionForm({ init, copyFrom, reload, close }: Props) {
   });
 
   const values = useWatch({ control: form.control }) as SpecialQuestionFormValues;
+  // 기획서에 없는 설정은 접어 둔다. 이미 쓰고 있으면 펼쳐서 시작한다.
+  const [showMore, setShowMore] = useState(() => {
+    const start = form.getValues();
+    return start.condition !== 'none' || start.premiumOnly || start.pointColor !== DEFAULT_COLORS.pointColor;
+  });
   const unlockLines = describeFormUnlock(values, new Date());
 
   const save = async (next: SpecialQuestionFormValues) => {
@@ -199,19 +251,117 @@ function SpecialQuestionForm({ init, copyFrom, reload, close }: Props) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(save)} className='space-y-4 pb-2'>
+      <form
+        onSubmit={form.handleSubmit(save, (errors) => {
+          if (errors.conditionCount || errors.pointColor) setShowMore(true);
+        })}
+        className='space-y-4 pb-2'
+      >
         <div className='-mx-6'>
           {opened ? (
             <div className='border-b border-border px-4 py-2.5'>
               <p className='rounded-md border border-warning/35 bg-warning/15 px-3 py-2 text-sm text-warning-foreground'>
-                {init?.openedSpaceCount.toLocaleString()}개 공간에 열린 질문입니다. 답변 방식과 기존 투표 선택지의 key
-                는 바꿀 수 없습니다. 선택지 문구 수정·순서 변경·추가는 됩니다.
+                {init?.openedSpaceCount.toLocaleString()}개 공간에 열린 질문입니다. 유형과 기존 선택지의 key 는 바꿀 수
+                없습니다. 선택지 문구 수정·순서 변경·추가는 됩니다.
               </p>
             </div>
           ) : null}
 
+          <PanelBand title='유형' />
+          <DefinitionRow
+            label='답변 유형'
+            required
+            hint={
+              opened
+                ? '열린 질문이라 바꿀 수 없습니다.'
+                : '한 공간이라도 열면 바꿀 수 없습니다. 멤버의 사진·음성 답은 올린 뒤 고칠 수 없습니다.'
+            }
+          >
+            <FormField
+              control={form.control}
+              name='answerType'
+              render={({ field }) => (
+                <FormItem>
+                  <Segmented
+                    name='answerType'
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={opened}
+                    options={(['text', 'photo', 'voice', 'vote'] as const).map((type) => ({
+                      value: type,
+                      label: type === 'photo' ? '사진 1장' : ANSWER_TYPE_LABEL[type],
+                    }))}
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </DefinitionRow>
+          {values.answerType === 'vote' ? (
+            <div className='border-b border-border px-4 py-3'>
+              <p className='mb-3 text-xs leading-snug text-muted-foreground'>
+                선택지 {LIMITS.minVoteOptions}–{LIMITS.maxVoteOptions}개. key 는 소문자·숫자 1–8자로 겹치지 않게
+                넣습니다. 답이 key 로 저장되므로, 한 번 열린 뒤에는 key 를 바꾸거나 뺄 수 없습니다.
+              </p>
+              <VoteOptionsEditor disabled={busy} />
+            </div>
+          ) : null}
+
+          <PanelBand title='재화' />
+          <DefinitionRow label='재화' required>
+            <FormField
+              control={form.control}
+              name='pricing'
+              render={({ field }) => (
+                <FormItem>
+                  <Segmented
+                    name='pricing'
+                    value={field.value}
+                    onChange={(next) => {
+                      field.onChange(next);
+                      if (form.formState.isSubmitted) void form.trigger(['freeUntil', 'priceCurrency', 'priceAmount']);
+                    }}
+                    options={[
+                      { value: 'free', label: '무료' },
+                      { value: 'paid', label: '유료' },
+                    ]}
+                  />
+                </FormItem>
+              )}
+            />
+          </DefinitionRow>
+          {values.pricing === 'free' ? (
+            <>
+              <DefinitionRow label='무료 시작' hint='한국 시간. 비우면 공개한 때부터 무료입니다.'>
+                <DateTimeField name='freeFrom' label='무료 시작' form={form} />
+              </DefinitionRow>
+              <DefinitionRow
+                label='무료 끝'
+                hint='한국 시간. 비우면 계속 무료입니다. 정하면 끝난 뒤에는 아래 가격으로 바뀝니다.'
+              >
+                <DateTimeField name='freeUntil' label='무료 끝' form={form} />
+              </DefinitionRow>
+              {values.freeUntil ? (
+                <DefinitionRow label='끝난 뒤 가격' required>
+                  <PriceFields form={form} currency={values.priceCurrency} />
+                </DefinitionRow>
+              ) : null}
+            </>
+          ) : (
+            <DefinitionRow label='가격' required>
+              <PriceFields form={form} currency={values.priceCurrency} />
+            </DefinitionRow>
+          )}
+          <DefinitionRow label='앱에서'>
+            <ul className='space-y-0.5 pt-1.5 text-sm text-foreground'>
+              {unlockLines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </DefinitionRow>
+
           <PanelBand title='겉모습' />
-          <DefinitionRow label='이미지' required hint='상세 머리 그림과 목록 썸네일에 같이 씁니다.'>
+          <DefinitionRow label='상단 이미지' required hint='상세 머리 그림과 목록 썸네일에 같이 씁니다.'>
             <FormField
               control={form.control}
               name='imgUri'
@@ -260,25 +410,13 @@ function SpecialQuestionForm({ init, copyFrom, reload, close }: Props) {
               )}
             />
           </DefinitionRow>
-          <DefinitionRow label='배경색' required>
+          <DefinitionRow label='배경 키컬러' required>
             <FormField
               control={form.control}
               name='bgColor'
               render={({ field }) => (
                 <FormItem>
-                  <ColorInput label='배경색' value={field.value} onChange={field.onChange} />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </DefinitionRow>
-          <DefinitionRow label='포인트 색' required hint='태그와 댓글 버튼에 씁니다.'>
-            <FormField
-              control={form.control}
-              name='pointColor'
-              render={({ field }) => (
-                <FormItem>
-                  <ColorInput label='포인트 색' value={field.value} onChange={field.onChange} />
+                  <ColorInput label='배경 키컬러' value={field.value} onChange={field.onChange} />
                   <FormMessage />
                 </FormItem>
               )}
@@ -339,164 +477,6 @@ function SpecialQuestionForm({ init, copyFrom, reload, close }: Props) {
             </DefinitionRow>
           ))}
 
-          <PanelBand title='답변 방식' />
-          <DefinitionRow
-            label='방식'
-            required
-            hint={
-              opened
-                ? '열린 질문이라 바꿀 수 없습니다.'
-                : '한 공간이라도 열면 바꿀 수 없습니다. 멤버의 사진·음성 답은 올린 뒤 고칠 수 없습니다.'
-            }
-          >
-            <FormField
-              control={form.control}
-              name='answerType'
-              render={({ field }) => (
-                <FormItem>
-                  <Segmented
-                    name='answerType'
-                    value={field.value}
-                    onChange={field.onChange}
-                    disabled={opened}
-                    options={(['text', 'photo', 'voice', 'vote'] as const).map((type) => ({
-                      value: type,
-                      label: ANSWER_TYPE_LABEL[type],
-                    }))}
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </DefinitionRow>
-          {values.answerType === 'vote' ? (
-            <div className='border-b border-border px-4 py-3'>
-              <p className='mb-3 text-xs leading-snug text-muted-foreground'>
-                선택지 {LIMITS.minVoteOptions}–{LIMITS.maxVoteOptions}개. key 는 소문자·숫자 1–8자로 겹치지 않게
-                넣습니다. 답이 key 로 저장되므로, 한 번 열린 뒤에는 key 를 바꾸거나 뺄 수 없습니다.
-              </p>
-              <VoteOptionsEditor disabled={busy} />
-            </div>
-          ) : null}
-
-          <PanelBand title='무료로 여는 조건' />
-          <DefinitionRow label='무료 시작' hint='한국 시간. 비우면 공개한 때부터 무료입니다.'>
-            <DateTimeField name='freeFrom' label='무료 시작' form={form} />
-          </DefinitionRow>
-          <DefinitionRow
-            label='무료 끝'
-            hint='한국 시간. 이 시각 뒤로는 유료로 바뀌므로 가격이 필요합니다. 비우면 계속 무료입니다.'
-          >
-            <DateTimeField name='freeUntil' label='무료 끝' form={form} />
-          </DefinitionRow>
-          <DefinitionRow label='추가 조건' hint='질문을 공개한 뒤 공간 멤버들이 쓴 답변·일기 수를 합쳐 셉니다.'>
-            <div className='flex flex-wrap items-start gap-2'>
-              <FormField
-                control={form.control}
-                name='condition'
-                render={({ field }) => (
-                  <FormItem>
-                    <Segmented
-                      name='condition'
-                      value={field.value}
-                      onChange={field.onChange}
-                      options={[
-                        { value: 'none', label: '없음' },
-                        { value: 'replyCount', label: '답변 N개' },
-                        { value: 'diaryCount', label: '일기 N개' },
-                      ]}
-                    />
-                  </FormItem>
-                )}
-              />
-              {values.condition !== 'none' ? (
-                <FormField
-                  control={form.control}
-                  name='conditionCount'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          aria-label='조건 개수'
-                          inputMode='numeric'
-                          placeholder='개수'
-                          className='w-28'
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              ) : null}
-            </div>
-          </DefinitionRow>
-
-          <PanelBand title='가격' />
-          <DefinitionRow
-            label='결제로 열기'
-            hint='무료 조건과 같이 두면, 조건이 차기 전에 결제로 바로 열 수 있습니다(미리열기).'
-          >
-            <div className='flex flex-wrap items-start gap-2'>
-              <FormField
-                control={form.control}
-                name='priceCurrency'
-                render={({ field }) => (
-                  <FormItem>
-                    <Segmented
-                      name='priceCurrency'
-                      value={field.value}
-                      onChange={field.onChange}
-                      options={[
-                        { value: 'none', label: '없음' },
-                        { value: 'heart', label: '하트' },
-                        { value: 'star', label: '별' },
-                      ]}
-                    />
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              {values.priceCurrency !== 'none' ? (
-                <FormField
-                  control={form.control}
-                  name='priceAmount'
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <Input {...field} aria-label='가격' inputMode='numeric' placeholder='개수' className='w-32' />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              ) : null}
-            </div>
-          </DefinitionRow>
-          <DefinitionRow
-            label='프리미엄 전용'
-            hint='켜면 공간에 프리미엄 멤버가 없을 때 무료로도 결제로도 열리지 않습니다.'
-          >
-            <FormField
-              control={form.control}
-              name='premiumOnly'
-              render={({ field }) => (
-                <FormItem>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} aria-label='프리미엄 전용' />
-                  </FormControl>
-                </FormItem>
-              )}
-            />
-          </DefinitionRow>
-          <DefinitionRow label='앱에서'>
-            <ul className='space-y-0.5 pt-1.5 text-sm text-foreground'>
-              {unlockLines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </DefinitionRow>
-
           <PanelBand title='공개' />
           <DefinitionRow
             label='앱에 공개'
@@ -531,6 +511,100 @@ function SpecialQuestionForm({ init, copyFrom, reload, close }: Props) {
               )}
             />
           </DefinitionRow>
+
+          <button
+            type='button'
+            className='flex w-full items-center justify-between border-b border-border bg-muted/40 px-4 py-2.5 text-left text-sm font-medium text-foreground hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+            aria-expanded={showMore}
+            aria-controls='special-question-more'
+            onClick={() => setShowMore((open) => !open)}
+          >
+            <span>
+              추가 설정
+              <span className='ml-2 text-xs font-normal text-muted-foreground'>
+                무료 조건, 프리미엄 전용, 포인트 색
+              </span>
+            </span>
+            <ChevronDown className={`h-4 w-4 transition-transform ${showMore ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
+          {showMore ? (
+            <div id='special-question-more'>
+              <DefinitionRow
+                label='무료 조건'
+                hint='질문을 공개한 뒤 공간 멤버들이 쓴 답변·일기 수를 합쳐 셉니다. 채우면 무료로 열리고, 유료라면 그 전에는 결제로 열 수 있습니다.'
+              >
+                <div className='flex flex-wrap items-start gap-2'>
+                  <FormField
+                    control={form.control}
+                    name='condition'
+                    render={({ field }) => (
+                      <FormItem>
+                        <Segmented
+                          name='condition'
+                          value={field.value}
+                          onChange={field.onChange}
+                          options={[
+                            { value: 'none', label: '없음' },
+                            { value: 'replyCount', label: '답변 N개' },
+                            { value: 'diaryCount', label: '일기 N개' },
+                          ]}
+                        />
+                      </FormItem>
+                    )}
+                  />
+                  {values.condition !== 'none' ? (
+                    <FormField
+                      control={form.control}
+                      name='conditionCount'
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              aria-label='조건 개수'
+                              inputMode='numeric'
+                              placeholder='개수'
+                              className='w-28'
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  ) : null}
+                </div>
+              </DefinitionRow>
+
+              <DefinitionRow
+                label='프리미엄 전용'
+                hint='켜면 공간에 프리미엄 멤버가 없을 때 무료로도 결제로도 열리지 않습니다.'
+              >
+                <FormField
+                  control={form.control}
+                  name='premiumOnly'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormControl>
+                        <Switch checked={field.value} onCheckedChange={field.onChange} aria-label='프리미엄 전용' />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              </DefinitionRow>
+              <DefinitionRow label='포인트 색' required hint='태그와 댓글 버튼에 씁니다.'>
+                <FormField
+                  control={form.control}
+                  name='pointColor'
+                  render={({ field }) => (
+                    <FormItem>
+                      <ColorInput label='포인트 색' value={field.value} onChange={field.onChange} />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </DefinitionRow>
+            </div>
+          ) : null}
         </div>
 
         <div className='sticky bottom-0 z-10 -mx-6 border-t bg-background/95 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/80'>
