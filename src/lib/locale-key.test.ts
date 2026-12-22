@@ -16,15 +16,14 @@ const row = (id: number, key: string, locale: LocaleWord['locale'], value: strin
   ({ id, key, locale, value, createdAt }) as LocaleWord;
 
 test('keyFormatProblem accepts the shapes existing keys use', () => {
-  for (const key of ['message_envelope', 'Ribbon_Bear', 'interior.test.photo_frame', 'basic-1', '']) {
+  for (const key of ['message_envelope', 'Ribbon_Bear', 'interior.test.photo_frame', 'Leather sofa', '곰디폴트2', '']) {
     assert.equal(keyFormatProblem(key), null, key);
   }
 });
 
-test('keyFormatProblem rejects spaces, Korean and a leading symbol', () => {
-  assert.match(keyFormatProblem('my sofa') ?? '', /띄어쓰기/);
-  assert.ok(keyFormatProblem('소파'));
-  assert.ok(keyFormatProblem('_sofa'));
+test('keyFormatProblem rejects line breaks and tabs', () => {
+  assert.ok(keyFormatProblem('sofa\nred'));
+  assert.ok(keyFormatProblem('sofa\tred'));
 });
 
 test('rowsWithKey drops keys that only contain the search text', () => {
