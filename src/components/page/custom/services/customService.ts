@@ -1,24 +1,30 @@
 import { uploadSingleFile } from '@/client/assets';
 import { createCustomTemplate, updateCustomTemplate } from '@/client/custom';
-import { createLocale } from '@/client/locale';
-import { Locale } from '@/client/types';
+import { Locale, LocaleWord } from '@/client/types';
+import { saveTranslations } from '@/components/shared/locale/translation-key';
+import { Translations } from '@/lib/locale-key';
 import { toCustomApiPetType } from '../constants';
-import { AnimationFileState, CustomFormData, LocaleTexts } from '../types';
+import { AnimationFileState, CustomFormData } from '../types';
 import { getCustomAnimationFileError } from './animation-file-guard';
 
 export interface SaveCustomParams {
   formData: CustomFormData;
-  locale: LocaleTexts;
+  /** 손댄 언어만. */
+  translations: Partial<Translations>;
+  /** 키에 이미 있는 번역. undefined 면 번역을 건드리지 않는다(불러오기 실패). */
+  existingTranslations: Partial<Record<Locale, LocaleWord>> | undefined;
   fileState: AnimationFileState;
   focusedId?: number;
 }
 
+/** 템플릿을 저장한 뒤 번역을 저장한다. 저장하지 못한 언어를 돌려준다. */
 export const saveCustomTemplate = async ({
   formData,
-  locale,
+  translations,
+  existingTranslations,
   fileState,
   focusedId,
-}: SaveCustomParams): Promise<void> => {
+}: SaveCustomParams): Promise<Locale[]> => {
   if (!formData.image) {
     throw new Error('썸네일 이미지가 필요합니다.');
   }
@@ -55,28 +61,14 @@ export const saveCustomTemplate = async ({
   };
 
   if (focusedId) {
-    // 업데이트
     await updateCustomTemplate({
       id: focusedId,
       ...templateData,
     });
   } else {
-    // 생성
     await createCustomTemplate(templateData);
-
-    // 새 항목일 때만 다국어 생성
-    await createLocaleEntries(formData.fileKey, locale);
   }
-};
 
-const createLocaleEntries = async (fileKey: string, localeTexts: LocaleTexts): Promise<void> => {
-  const localePromises = Object.entries(localeTexts).map(([localeKey, value]) =>
-    createLocale({
-      key: fileKey,
-      locale: localeKey as Locale,
-      value,
-    }),
-  );
-
-  await Promise.all(localePromises);
+  if (!existingTranslations) return [];
+  return saveTranslations(formData.fileKey, translations, existingTranslations);
 };
