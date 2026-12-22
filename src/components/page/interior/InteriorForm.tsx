@@ -425,7 +425,7 @@ function InteriorForm({ init, defaultFeature = 'none', reload, close }: Interior
               hint={
                 isEdit
                   ? '앱이 이 키로 이름을 찾아요. 바꾸면 번역이 끊어져서 만든 뒤에는 바꿀 수 없어요.'
-                  : '앱이 이 키로 이름을 찾아요. 영문·숫자·_ . - 로, 만든 뒤에는 바꿀 수 없어요.'
+                  : '앱이 이 키로 이름을 찾아요. 만든 뒤에는 바꿀 수 없어요.'
               }
             >
               {isEdit ? (

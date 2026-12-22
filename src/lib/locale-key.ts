@@ -17,13 +17,14 @@ export type Translations = Record<Locale, string>;
 
 export const emptyTranslations = (): Translations => ({ ko: '', en: '', ja: '', zh: '', zhTw: '', es: '', id: '' });
 
-/** 기존 키에 있는 글자(영문·숫자·_ . -)만 받는다. 빈 키는 null 이 아니라 따로 '필수'로 다룬다. */
-const KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
-
+/**
+ * 글자 종류는 막지 않는다. 기존 키에 한글(펫 커스텀 '곰디폴트2', 로티 파일 이름)과
+ * 띄어쓰기('Leather sofa')가 있고 앱에서 잘 쓰인다. 줄바꿈·탭 같은 제어 문자만 막는다.
+ * 앞뒤 공백은 부르는 쪽이 잘라서 넘긴다. 빈 키는 따로 '필수'로 다룬다.
+ */
 export function keyFormatProblem(key: string): string | null {
   if (!key) return null;
-  if (/\s/.test(key)) return '띄어쓰기 없이 입력해 주세요.';
-  if (!KEY_PATTERN.test(key)) return '영문, 숫자, _ . - 만 쓸 수 있어요. 첫 글자는 영문이나 숫자예요.';
+  if (/[\u0000-\u001f\u007f]/.test(key)) return '줄바꿈이나 탭 없이 한 줄로 입력해 주세요.';
   return null;
 }
 
