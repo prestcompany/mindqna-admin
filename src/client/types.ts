@@ -1069,6 +1069,8 @@ export type BookOrderValidation = {
   orderedAt: string;
   spaceId: string;
   rangeRaw: string;
+  // Canonical segments ("1-97,100,108-140"); null when unreadable, missing from an older server.
+  ranges?: string | null;
   startOrder: number | null;
   endOrder: number | null;
   exportEnd: number | null;
@@ -1094,6 +1096,7 @@ export type BookExportRequestOrder = {
   spaceId: string;
   startOrder: number;
   endOrder: number;
+  ranges?: string;
   coverColor: string;
   paidInner: string;
   paidQuestionCount: number | null;
@@ -1114,6 +1117,7 @@ export type BookExportBook = {
     spaceName: string;
     startOrder: number;
     endOrder: number;
+    ranges?: { startOrder: number; endOrder: number }[];
     count: number;
     generatedAt: string;
     locale: string;
@@ -1141,6 +1145,7 @@ export type BookBatchRequestOrder = {
   spaceId: string;
   startOrder: number;
   endOrder: number;
+  ranges?: string;
   coverColor: string;
   paidInner: string;
   recordPackage: string;
@@ -1171,6 +1176,7 @@ export type BookOrderBatchItem = {
   spaceName: string;
   startOrder: number;
   endOrder: number;
+  ranges?: string;
   exportEnd: number;
   answeredCount: number;
   paidQuestionCount: number | null;

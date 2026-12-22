@@ -1,4 +1,5 @@
 import type { BookOrderIssue, BookOrderIssueCode, BookOrderLevel, BookOrderValidation } from '../../../../client/types';
+import { countSegmentOrders, orderSegments } from './order-ranges';
 
 // Mirrors the server's error-level issue codes (backend evaluate-book-order.ts ISSUE_LEVEL). The
 // server re-validates on /books and on confirm, so this recompute only drives the table.
@@ -26,8 +27,11 @@ function rollUpLevel(issues: BookOrderIssue[]): BookOrderLevel {
 
 // Applies the admin's pick for an order whose customer selected several question counts.
 export function resolvePaidQuestionCount(order: BookOrderValidation, chosen: number): BookOrderValidation {
-  const rangeSize = order.startOrder !== null && order.endOrder !== null ? order.endOrder - order.startOrder + 1 : null;
-  const kept = order.issues.filter((issue) => issue.code !== 'PAID_COUNT_MULTIPLE' && issue.code !== 'PAID_COUNT_MISMATCH');
+  const segments = orderSegments(order);
+  const rangeSize = segments ? countSegmentOrders(segments) : null;
+  const kept = order.issues.filter(
+    (issue) => issue.code !== 'PAID_COUNT_MULTIPLE' && issue.code !== 'PAID_COUNT_MISMATCH',
+  );
   const issues = rangeSize !== null && chosen !== rangeSize ? [...kept, PAID_COUNT_MISMATCH] : kept;
   return { ...order, paidQuestionCount: chosen, issues, level: rollUpLevel(issues) };
 }
