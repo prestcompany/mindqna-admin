@@ -13,16 +13,6 @@ export interface CustomFormData {
   image?: ImgItem;
 }
 
-export interface LocaleTexts {
-  ko: string;
-  en: string;
-  es: string;
-  ja: string;
-  zh: string;
-  zhTw: string;
-  id: string;
-}
-
 export interface AnimationFileState {
   uploadFile?: File;
   animationData?: any;

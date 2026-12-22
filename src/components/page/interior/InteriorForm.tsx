@@ -1,5 +1,4 @@
 import { createInteriorTemplate, updateInteriorTemplate } from '@/client/interior';
-import { createLocale } from '@/client/locale';
 import { ImgItem, InteriorFeature, InteriorTemplate, InteriorTemplateType, SlotFeatureConfig } from '@/client/types';
 import FormSection from '@/components/shared/form/ui/form-section';
 import { DefinitionRow, PanelBand } from '@/components/shared/ui/definition-row';
@@ -13,6 +12,19 @@ import { cn } from '@/lib/utils';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Badge } from '@/components/ui/badge';
 import { toErrorMessage } from '@/lib/error-message';
+import { keyFormatProblem, type Translations } from '@/lib/locale-key';
+import {
+  emptyTranslations,
+  KeyStatusLine,
+  LockedKey,
+  newKeyProblem,
+  saveTranslations,
+  toastFailedTranslations,
+  TranslationFields,
+  translationsFrom,
+  useExistingTranslations,
+  useNewKeyStatus,
+} from '@/components/shared/locale/translation-key';
 import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -33,7 +45,7 @@ import { useMessageDraft } from './photo/useMessageDraft';
 import { usePhotoDraft } from './photo/usePhotoDraft';
 
 const schema = z.object({
-  name: z.string().min(1, '필수'),
+  name: z.string().trim().min(1, '키를 입력해 주세요.'),
   type: z.enum(['item', 'wall', 'floor', 'todayFrame', 'event']),
   category: z.string().min(1),
   room: z.string().min(1),
@@ -42,13 +54,6 @@ const schema = z.object({
   price: z.coerce.number().min(0),
   width: z.coerce.number().min(1).max(7),
   height: z.coerce.number().min(1).max(13),
-  valueKo: z.string().optional(),
-  valueEn: z.string().optional(),
-  valueJa: z.string().optional(),
-  valueZh: z.string().optional(),
-  valueZhTw: z.string().optional(),
-  valueEs: z.string().optional(),
-  valueId: z.string().optional(),
 });
 type FormValues = z.infer<typeof schema>;
 
@@ -181,13 +186,6 @@ function InteriorForm({ init, defaultFeature = 'none', reload, close }: Interior
       price: 0,
       width: 1,
       height: 1,
-      valueKo: '',
-      valueEn: '',
-      valueJa: '',
-      valueZh: '',
-      valueZhTw: '',
-      valueEs: '',
-      valueId: '',
     },
   });
 
@@ -211,7 +209,26 @@ function InteriorForm({ init, defaultFeature = 'none', reload, close }: Interior
 
   const [cellWidth, cellHeight] = useWatch({ control: form.control, name: ['width', 'height'] });
 
+  // 이름(name)이 곧 다국어 키다. 만들 때는 겹치는지 보고, 고칠 때는 잠그고 지금 번역을 불러온다.
+  const isEdit = !!init;
+  const keyValue = useWatch({ control: form.control, name: 'name' }) ?? '';
+  const keyStatus = useNewKeyStatus(keyValue, !isEdit);
+  const [koError, setKoError] = useState<string>();
+  const saved = useExistingTranslations(init?.name);
+  // 손댄 언어만 따로 든다. 저장할 때도 이것만 보낸다. 보이는 값은 불러온 번역 위에 손댄 값을 얹은 것.
+  const [edited, setEdited] = useState<Partial<Translations>>({});
+  const translations: Translations = {
+    ...(saved.existing ? translationsFrom(saved.existing) : emptyTranslations()),
+    ...edited,
+  };
+
   const save = async (values: FormValues) => {
+    if (!isEdit && !translations.ko.trim()) {
+      setKoError('한국어 이름을 입력해 주세요.');
+      toast.warning('한국어 이름을 입력해 주세요.');
+      return;
+    }
+    setKoError(undefined);
     if (!image) {
       toast.warning('이미지를 선택해주세요');
       return;
@@ -262,6 +279,14 @@ function InteriorForm({ init, defaultFeature = 'none', reload, close }: Interior
     });
     try {
       setLoading(true);
+      if (!isEdit) {
+        const keyProblem = await newKeyProblem(values.name);
+        if (keyProblem) {
+          form.setError('name', { message: keyProblem });
+          toast.error(keyProblem);
+          return;
+        }
+      }
       const isPaid = values.isPremium === 'true';
       const isActive = values.isActive === 'true';
 
@@ -270,7 +295,8 @@ function InteriorForm({ init, defaultFeature = 'none', reload, close }: Interior
           id: focusedId,
           imgId: image.id,
           room: values.room,
-          name: values.name,
+          // 키는 잠겨 있다. 번역이 끊기지 않게 처음 이름을 그대로 보낸다.
+          name: init?.name ?? values.name,
           category: values.category,
           disablePositions: findMismatchedCoords(coords, coordOptions),
           height: values.height,
@@ -281,11 +307,15 @@ function InteriorForm({ init, defaultFeature = 'none', reload, close }: Interior
           width: values.width,
           ...featureBody,
         });
+        // 번역을 불러오지 못했으면 덮어쓰지 않는다.
+        if (init && saved.existing) {
+          toastFailedTranslations(await saveTranslations(init.name, edited, saved.existing));
+        }
       } else {
         await createInteriorTemplate({
           imgId: image.id,
           room: values.room,
-          name: values.name,
+          name: values.name.trim(),
           category: values.category,
           disablePositions: findMismatchedCoords(coords, coordOptions),
           height: values.height,
@@ -296,13 +326,7 @@ function InteriorForm({ init, defaultFeature = 'none', reload, close }: Interior
           width: values.width,
           ...featureBody,
         });
-        await createLocale({ key: values.name, locale: 'ko', value: values.valueKo ?? '' });
-        await createLocale({ key: values.name, locale: 'en', value: values.valueEn ?? '' });
-        await createLocale({ key: values.name, locale: 'ja', value: values.valueJa ?? '' });
-        await createLocale({ key: values.name, locale: 'zh', value: values.valueZh ?? '' });
-        await createLocale({ key: values.name, locale: 'zhTw', value: values.valueZhTw ?? '' });
-        await createLocale({ key: values.name, locale: 'es', value: values.valueEs ?? '' });
-        await createLocale({ key: values.name, locale: 'id', value: values.valueId ?? '' });
+        toastFailedTranslations(await saveTranslations(values.name.trim(), edited));
       }
 
       await reload();
@@ -363,45 +387,67 @@ function InteriorForm({ init, defaultFeature = 'none', reload, close }: Interior
               </div>
             </DefinitionRow>
 
-            <DefinitionRow label='이름' required hint='다국어 키로도 사용됩니다.'>
-              <FormField
-                control={form.control}
-                name='name'
-                render={({ field }) => (
-                  <FormItem>
-                    <FormControl>
-                      <Input placeholder='예: interior.modern.sofa.01' {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <DefinitionRow
+              label='이름'
+              required
+              hint={
+                isEdit
+                  ? saved.isError
+                    ? undefined
+                    : '바꾼 언어만 저장해요. 비운 칸은 지우지 않으니, 지우려면 다국어 메뉴에서 지워 주세요.'
+                  : '앱에 보이는 이름이에요. 한국어만 필수이고, 비운 언어는 등록하지 않아요.'
+              }
+            >
+              {isEdit && saved.isError ? (
+                <div className='flex items-center gap-2 text-xs text-destructive'>
+                  번역을 불러오지 못했어요. 저장해도 번역은 바뀌지 않아요.
+                  <Button type='button' variant='outline' size='sm' onClick={() => saved.refetch()}>
+                    다시 불러오기
+                  </Button>
+                </div>
+              ) : (
+                <TranslationFields
+                  idPrefix='interior-name'
+                  values={translations}
+                  onChange={(locale, value) => {
+                    setEdited((prev) => ({ ...prev, [locale]: value }));
+                    if (locale === 'ko' && value.trim()) setKoError(undefined);
+                  }}
+                  disabled={isEdit && saved.isLoading}
+                  koError={koError}
+                />
+              )}
             </DefinitionRow>
 
-            {!focusedId && (
-              <DefinitionRow label='다국어 값' hint='신규 생성 시 locale 기본 값을 함께 등록합니다.'>
-                <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
-                  {(['valueKo', 'valueEn', 'valueJa', 'valueZh', 'valueZhTw', 'valueEs', 'valueId'] as const).map(
-                    (fieldName) => (
-                      <FormField
-                        key={fieldName}
-                        control={form.control}
-                        name={fieldName}
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>{fieldName.replace('value', '').toLowerCase()}</FormLabel>
-                            <FormControl>
-                              <Input {...field} />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    ),
+            <DefinitionRow
+              label='키'
+              required
+              hint={
+                isEdit
+                  ? '앱이 이 키로 이름을 찾아요. 바꾸면 번역이 끊어져서 만든 뒤에는 바꿀 수 없어요.'
+                  : '앱이 이 키로 이름을 찾아요. 영문·숫자·_ . - 로, 만든 뒤에는 바꿀 수 없어요.'
+              }
+            >
+              {isEdit ? (
+                <LockedKey value={init?.name ?? ''} />
+              ) : (
+                <FormField
+                  control={form.control}
+                  name='name'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormControl>
+                        <Input placeholder='예: message_envelope' autoComplete='off' className='font-mono' {...field} />
+                      </FormControl>
+                      <FormMessage />
+                      {!form.formState.errors.name && (
+                        <KeyStatusLine status={keyStatus} formatProblem={keyFormatProblem(keyValue.trim())} />
+                      )}
+                    </FormItem>
                   )}
-                </div>
-              </DefinitionRow>
-            )}
+                />
+              )}
+            </DefinitionRow>
 
             <PanelBand title='템플릿 옵션' />
 
