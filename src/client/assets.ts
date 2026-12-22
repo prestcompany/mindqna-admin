@@ -53,6 +53,29 @@ export async function uploadSingleFile(file: File) {
   return res.data;
 }
 
+/**
+ * 브라우저에서 S3 로 바로 올리고 공개 주소를 돌려준다. 서버를 거치는 uploadSingleFile 은 운영 nginx 본문 한도(1MB)에 걸린다.
+ * contentType 은 서버 허용 목록(application/json, image/png·jpeg·webp·gif) 안이어야 한다. 서명에 들어가므로 PUT 도 같은 값으로 보낸다.
+ */
+export async function uploadViaPresign(file: File, contentType: string): Promise<string> {
+  const res = await client.post<{ uploadUrl: string; fileUrl: string }>('/file-upload/presign', { contentType });
+  const { uploadUrl, fileUrl } = res.data;
+
+  // axios 인스턴스는 Authorization 을 붙이고, S3 는 서명 URL 에 다른 인증이 같이 오면 거절한다. 그래서 fetch 로 보낸다.
+  let put: Response;
+  try {
+    put = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: file });
+  } catch {
+    // 응답을 못 읽는 실패는 대개 CORS 거절이다(preflight 403 도 이렇게 보인다).
+    throw new Error('S3 에 올리지 못했습니다. 버킷 CORS 에 이 어드민 주소가 없을 가능성이 큽니다.');
+  }
+  if (!put.ok) {
+    throw new Error(`S3 에 올리지 못했습니다(HTTP ${put.status}). 잠시 뒤 다시 올려 주세요.`);
+  }
+
+  return fileUrl;
+}
+
 export async function removeAsset(id: number) {
   const res = await client.delete(`/assets/${id}`);
 
